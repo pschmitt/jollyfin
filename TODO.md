@@ -1,5 +1,16 @@
 # TODO
 
+## JF-105: optional, privacy-scrubbed crash reporting
+
+- [x] Create the JollyFin Android project in the `brknlol` Sentry team.
+- [x] Add a shared phone/TV setting that initializes Sentry only when enabled.
+- [x] Remove exception text, account/request context, and device identifiers from events.
+- [x] Update the feature list and privacy policy.
+- [x] Verify remote tests and phone/TV release builds; set patch version 2.16.3/code 78.
+- [ ] Confirm main CI and Sentry mapping upload, then publish v2.16.3.
+
+Status: in progress (2026-11-29).
+
 ## FINDROID-7: Dependency currency (Renovate/Dependabot)
 
 - [ ] Review upstream Findroid's dependency updates since this fork diverged and

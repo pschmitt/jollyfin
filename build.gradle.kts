@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.aboutlibraries) apply false
     alias(libs.plugins.aboutlibraries.android) apply false
     alias(libs.plugins.ksp) apply false
+    alias(libs.plugins.sentry) apply false
 }
 
 allprojects {

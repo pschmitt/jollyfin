@@ -1,0 +1,1 @@
+Added optional, privacy-scrubbed crash reporting with a setting to turn it off.

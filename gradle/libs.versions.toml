@@ -42,6 +42,8 @@ reorderable = "3.1.0"
 timber = "5.0.1"
 slf4j = "2.0.20"
 slf4j-android = "2.0.20-0"
+sentry = "8.64.0"
+sentry-gradle-plugin = "6.26.0"
 
 [libraries]
 aboutlibraries-core = { group = "com.mikepenz", name = "aboutlibraries-core", version.ref = "aboutlibraries" }
@@ -114,6 +116,7 @@ reorderable = { group = "sh.calvin.reorderable", name = "reorderable", version.r
 timber = { group = "com.jakewharton.timber", name = "timber", version.ref = "timber" }
 slf4j-api = { group = "org.slf4j", name = "slf4j-api", version.ref = "slf4j" }
 slf4j-android = { group = "uk.uuid.slf4j", name = "slf4j-android", version.ref = "slf4j-android" }
+sentry-android = { group = "io.sentry", name = "sentry-android", version.ref = "sentry" }
 zxing-core = { group = "com.google.zxing", name = "core", version.ref = "zxing-core" }
 
 [plugins]
@@ -126,3 +129,4 @@ kotlin-compose-compiler = { id = "org.jetbrains.kotlin.plugin.compose", version.
 kotlin-parcelize = { id = "org.jetbrains.kotlin.plugin.parcelize", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+sentry = { id = "io.sentry.android.gradle", version.ref = "sentry-gradle-plugin" }

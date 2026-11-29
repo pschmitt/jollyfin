@@ -1180,6 +1180,12 @@ constructor(
                 nameStringResource = R.string.settings_group_data,
                 preferences =
                     listOf(
+                        PreferenceSwitch(
+                            nameStringResource = R.string.send_error_reports,
+                            descriptionStringRes = R.string.send_error_reports_summary,
+                            iconDrawableId = R.drawable.ic_info,
+                            backendPreference = appPreferences.sendErrorReports,
+                        ),
                         PreferenceCategory(
                             nameStringResource = R.string.settings_category_backup,
                             descriptionStringRes = R.string.settings_category_backup_summary,

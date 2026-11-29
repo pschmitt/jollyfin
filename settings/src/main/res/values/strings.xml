@@ -2,6 +2,8 @@
 <resources>
     <string name="settings_group_account">Account</string>
     <string name="settings_group_data">Data</string>
+    <string name="send_error_reports">Send crash reports</string>
+    <string name="send_error_reports_summary">Share redacted crash details to help fix problems</string>
     <string name="settings_category_language">Language</string>
     <string name="settings_preferred_audio_language">Preferred audio language</string>
     <string name="settings_preferred_audio_language_summary">Automatically select this language for audio tracks when available</string>

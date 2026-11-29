@@ -141,3 +141,21 @@ dependencies {
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
+
+// Upload R8 mappings when CI supplies its Sentry token; the phone and TV apps share this project.
+apply(plugin = "io.sentry.android.gradle")
+
+extensions.configure<io.sentry.android.gradle.extensions.SentryPluginExtension> {
+    org.set("brknlol")
+    projectName.set("jollyfin")
+    includeProguardMapping.set(true)
+    autoUploadProguardMapping.set(!System.getenv("SENTRY_AUTH_TOKEN").isNullOrBlank())
+    uploadNativeSymbols.set(false)
+    includeNativeSources.set(false)
+    includeSourceContext.set(false)
+    includeDependenciesReport.set(false)
+    telemetry.set(false)
+    ignoredBuildTypes.set(setOf("debug"))
+    tracingInstrumentation { enabled.set(false) }
+    autoInstallation { enabled.set(false) }
+}

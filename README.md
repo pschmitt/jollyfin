@@ -46,6 +46,7 @@ Managing apps declaratively with [declaroid](https://github.com/pschmitt/declaro
 - Media chapters with timeline markers and chapter navigation gestures
 - Trickplay and media segment skip/auto-skip
 - Sonarr/Radarr integration: upcoming-release calendar and download queue status
+- Optional, redacted crash reports controlled from Settings on phone and TV
 - Jellyseerr/Overseerr integration: discover and request media that isn't in your library yet,
   right from search
 - Remote management of other JollyFin instances on your account: push auto-download rules or

@@ -7,6 +7,9 @@ import javax.inject.Inject
 import timber.log.Timber
 
 class AppPreferences @Inject constructor(val sharedPreferences: SharedPreferences) {
+    // Diagnostics
+    val sendErrorReports = Preference("pref_send_error_reports", true)
+
     // Server
     val currentServer = Preference<String?>("pref_current_server", null)
 

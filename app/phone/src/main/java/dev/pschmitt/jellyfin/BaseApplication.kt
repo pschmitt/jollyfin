@@ -31,6 +31,7 @@ import com.google.android.material.color.DynamicColors
 import dagger.hilt.android.HiltAndroidApp
 import dev.pschmitt.jellyfin.api.pvr.PvrAdvancedConfig
 import dev.pschmitt.jellyfin.api.pvr.PvrAdvancedSettings
+import dev.pschmitt.jellyfin.errorreporting.SentryReporting
 import dev.pschmitt.jellyfin.localcontrol.LocalControlServer
 import dev.pschmitt.jellyfin.profile.ProfileMigrationRunner
 import dev.pschmitt.jellyfin.pvr.PvrConfigResolver
@@ -61,6 +62,16 @@ import timber.log.Timber
 @HiltAndroidApp
 class BaseApplication : Application(), Configuration.Provider, SingletonImageLoader.Factory {
     @Inject lateinit var appPreferences: AppPreferences
+
+    private val errorReportingPreferenceListener =
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == appPreferences.sendErrorReports.backendName) {
+                SentryReporting.apply(
+                    this,
+                    appPreferences.getValue(appPreferences.sendErrorReports),
+                )
+            }
+        }
 
     @Inject lateinit var pvrConfigResolver: PvrConfigResolver
 
@@ -100,6 +111,10 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
     override fun onCreate() {
         super.onCreate()
+        SentryReporting.apply(this, appPreferences.getValue(appPreferences.sendErrorReports))
+        appPreferences.sharedPreferences.registerOnSharedPreferenceChangeListener(
+            errorReportingPreferenceListener
+        )
 
         // Planted unconditionally, not just for BuildConfig.DEBUG - otherwise Timber is silent on
         // the release builds users actually run, which leaves no trace in logcat when diagnosing

@@ -100,6 +100,7 @@ dependencies {
     implementation(libs.timber)
     implementation(libs.slf4j.api)
     implementation(libs.slf4j.android)
+    implementation(libs.sentry.android)
 
     testImplementation(libs.junit)
 
