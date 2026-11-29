@@ -11,8 +11,11 @@ JollyFin does not sell or share your information with the developer or unrelated
 The app has no advertising, analytics, or tracking. Optional crash reporting is enabled by default
 and can be turned off in **Settings → Data → Send crash reports**. When enabled, crash stack traces,
 app version, and basic Android/device details are sent to Sentry in the EU. Before sending, JollyFin
-removes exception messages, account/request data, device names and IDs, breadcrumbs, screenshots,
-and view hierarchies. Sentry may process the network address used to submit a report.
+removes exception messages, account/request data, device names and IDs, stack-frame source snippets,
+local-variable/register values, thread names, custom event fields, breadcrumbs, screenshots, and
+view hierarchies. Stack frames retain code locations and exception types for diagnosis. Sentry may
+process the network address used to submit a report and derive coarse location, such as city or
+country, even though raw IP address storage is disabled for the project.
 
 JollyFin connects directly to the Jellyfin server and any optional Sonarr, Radarr, or Seerr server
 you configure. Those services receive the requests and data needed to provide the features you use,

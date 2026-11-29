@@ -11,6 +11,7 @@ import io.sentry.SentryEvent
 import io.sentry.android.core.SentryAndroid
 import io.sentry.android.core.SentryAndroidOptions
 import io.sentry.protocol.Message
+import io.sentry.protocol.SentryStackTrace
 import io.sentry.transport.ITransportGate
 
 /** Starts Sentry only while the user's saved crash-reporting preference is on. */
@@ -47,7 +48,7 @@ object SentryReporting {
             } else {
                 "production"
             }
-        options.release = "${context.packageName}@$version"
+        options.release = "jollyfin@$version"
         options.dist = packageInfo.versionCode.toString()
         options.dataCollection.apply {
             userInfo = false
@@ -102,18 +103,33 @@ object SentryEventScrubber {
         event.request = null
         event.serverName = null
         event.breadcrumbs = null
+        event.unknown = null
+        event.tags = emptyMap()
         event.setExtras(emptyMap())
-        event.contexts.device?.id = null
-        event.contexts.device?.name = null
+        event.contexts.clear()
         event.message = Message().apply { message = "Application error" }
         event.exceptions?.forEach { exception ->
             exception.value = "[redacted]"
-            exception.stacktrace?.frames?.forEach { frame -> frame.vars = null }
+            exception.unknown = null
+            exception.stacktrace?.scrubSensitiveData()
         }
         event.threads?.forEach { thread ->
             thread.name = null
-            thread.stacktrace?.frames?.forEach { frame -> frame.vars = null }
+            thread.unknown = null
+            thread.stacktrace?.scrubSensitiveData()
         }
         return event
+    }
+
+    private fun SentryStackTrace.scrubSensitiveData() {
+        registers = null
+        unknown = null
+        frames?.forEach { frame ->
+            frame.vars = null
+            frame.contextLine = null
+            frame.preContext = null
+            frame.postContext = null
+            frame.unknown = null
+        }
     }
 }

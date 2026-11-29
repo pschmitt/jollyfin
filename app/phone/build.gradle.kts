@@ -182,6 +182,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.uiautomator)
+    androidTestImplementation(libs.sentry.android)
     androidTestImplementation(libs.fastlane.screengrab)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
