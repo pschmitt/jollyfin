@@ -2,6 +2,8 @@
 
 # JollyFin
 
+[![circus](https://build.brkn.lol/badge/jollyfin.svg)](https://build.brkn.lol/badge/jollyfin)
+
 JollyFin is [pschmitt](https://github.com/pschmitt)'s fork of
 [Findroid](https://github.com/jarnedemeulemeester/findroid), a third-party native Android/Android
 TV client for Jellyfin — with added features such as Sonarr/Radarr integration.
