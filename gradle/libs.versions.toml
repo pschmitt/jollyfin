@@ -43,7 +43,7 @@ timber = "5.0.1"
 slf4j = "2.0.20"
 slf4j-android = "2.0.20-0"
 sentry = "8.64.0"
-sentry-gradle-plugin = "6.26.0"
+sentry-gradle-plugin = "6.28.0"
 
 [libraries]
 aboutlibraries-core = { group = "com.mikepenz", name = "aboutlibraries-core", version.ref = "aboutlibraries" }
