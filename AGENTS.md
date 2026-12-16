@@ -102,7 +102,9 @@ install/logcat/adb-enable) in composable recipes.
 
 ## Physical test device
 
-See the shared doc's <tablet> section (`just mipad-connect`/`mipad-install`/`mipad-uninstall`/
-`mipad-logcat`/`mipad-shell`, the signature-mismatch gotcha) - jollyfin is the one app in the
-fleet that doesn't also have Zenfone/<phone> recipes. `just deploy [flags]` is this repo's own
+Devices are reached through adbhub (`adbhub devices`, `adbhub connect DEV`,
+`adbhub logcat DEV --app <package>`); the shared `device-install|uninstall|logcat|shell DEV` recipes
+come from `.just/android-app-ci/just/devices.just`, and `just mipad-install`/`mipad-uninstall`/
+`mipad-logcat`/`mipad-shell` pin them to the tablet (see the shared doc for the signature-mismatch
+gotcha) - jollyfin is the one app in the fleet that doesn't also have Zenfone/<phone> recipes. `just deploy [flags]` is this repo's own
 build+fetch+install-on-MiPad recipe, same flags as `just build` (e.g. `just deploy --debug`).

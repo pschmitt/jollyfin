@@ -6,8 +6,8 @@
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-# Build host and device names come from the private Android dev config
-# (.just/android-app-ci/scripts/android-dev-env, ~/.config/android/devices.env); environment variables still win.
+# The build host comes from the private Android dev config
+# (.just/android-app-ci/scripts/android-dev-env, ~/.config/android/devices.env); environment variables still win. Test devices are reached through adbhub.
 remote_host := env_var_or_default("JOLLYFIN_REMOTE_HOST", `.just/android-app-ci/scripts/android-dev-env ANDROID_REMOTE_HOST 2>/dev/null || true`)
 
 # Empty for the main checkout; "-<worktree-dirname>" when run from a linked git worktree (e.g.
@@ -18,9 +18,6 @@ worktree_suffix := `gd=$(git rev-parse --git-dir); gcd=$(git rev-parse --git-com
 remote_path := env_var_or_default("JOLLYFIN_REMOTE_PATH", "~/devel/private/pschmitt/jollyfin-verify" + worktree_suffix)
 local_dist := env_var_or_default("JOLLYFIN_DIST_DIR", "./dist")
 
-mipad_host := `.just/android-app-ci/scripts/android-dev-env MIPAD_HOST 2>/dev/null || true`
-mipad_ssh_port := env_var_or_default("MIPAD_SSH_PORT", "8022")
-mipad_adb_port := env_var_or_default("MIPAD_ADB_PORT", "5555")
 mipad_abi := env_var_or_default("MIPAD_ABI", "arm64-v8a")
 
 # The Play Console listing's actual package, matching applicationId in app/phone|tv/build.gradle.kts
@@ -37,11 +34,13 @@ default:
 # Recipes shared across the app fleet (format, nix-fmt, nix-lint, screenshots-upload) - see
 # pschmitt/ci-workflows' just/common.just for the source of truth. Pulled in via a git
 # submodule at .just/android-app-ci (the compatibility path for ci-workflows' main branch). This
-# repo only imports common.just from it - single-module.just needs a module axis this multi-module
+# repo only imports common.just and devices.just from it - single-module.just needs a module axis this multi-module
 # build doesn't have). `just update-common` (defined at the bottom of this file) refreshes it. The
 # devShell's shellHook auto-runs `git submodule update --init` on every `nix develop` entry, so a
 # fresh git worktree never needs a manual `--init` step.
 import '.just/android-app-ci/just/common.just'
+# Generic adbhub device recipes (device-install/uninstall/logcat/shell/serial).
+import '.just/android-app-ci/just/devices.just'
 
 # --- Remote build (the remote build host) -------------------------------------
 
@@ -152,65 +151,23 @@ test host=remote_host: (gradle host ":data:testDebugUnitTest" ":core:testLibreDe
 # Remote `./gradlew clean`
 clean host=remote_host: (gradle host "clean")
 
-# --- Mi Pad 4 test device (rooted, Termux SSH on port 8022) --------------
+# --- Mi Pad 4 test device (adbhub id: mp4) --------------------------------
 
-# Run an arbitrary command on the Mi Pad 4 over SSH
-mipad-ssh +cmd:
-    ssh -p {{mipad_ssh_port}} {{mipad_host}} "{{cmd}}"
+# Compatibility names for the shared device-* recipes (devices.just), pinned to the Mi Pad 4.
 
-# Interactive shell on the Mi Pad 4
-mipad-shell:
-    ssh -p {{mipad_ssh_port}} {{mipad_host}}
+# Install an APK on the Mi Pad 4 over adb.
+mipad-install apk: (device-install "mp4" apk)
 
-# Find the port adbd is actually listening on (via `ss -ltnp` over root SSH),
-# starting it as a fallback if it isn't running at all, then `adb connect` to
-# it. Prints the resulting "host:port" adb target on stdout so other recipes
-# can capture it - status/progress goes to stderr.
-mipad-connect:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    port=$(ssh -p {{mipad_ssh_port}} {{mipad_host}} "su -c 'ss -ltnp'" 2>/dev/null \
-        | awk '/adbd/ { n = split($4, a, ":"); print a[n]; exit }')
-    if [ -z "$port" ]; then
-        echo "adbd not listening - starting it via root shell" >&2
-        ssh -p {{mipad_ssh_port}} {{mipad_host}} \
-            "su -c 'setprop service.adb.tcp.port {{mipad_adb_port}} && stop adbd && start adbd'" >&2
-        sleep 1
-        port={{mipad_adb_port}}
-    fi
-    target="{{mipad_host}}:$port"
-    adb connect "$target" >&2
-    echo "$target"
+# Uninstall a package from the Mi Pad 4 (e.g. after a signing-key mismatch - see AGENTS.md).
+# WARNING: wipes that app's local data (Room DB, playback positions, downloads).
+mipad-uninstall pkg: (device-uninstall "mp4" pkg)
 
-# Install an APK on the Mi Pad 4 over adb (network, via mipad-connect).
-# Simpler and more reliable than scp + `pm install`: adb push/install runs as
-# adbd, which doesn't hit the SELinux/FUSE permission issues a plain scp into
-# /sdcard runs into when system_server tries to read the file back.
-mipad-install apk:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    target=$(just mipad-connect)
-    adb -s "$target" install -r {{apk}}
+# Open a shell on the Mi Pad 4, or run a command there.
+mipad-shell *cmd: (device-shell "mp4" cmd)
 
-# Uninstall a package from the Mi Pad 4 (e.g. after a signing-key mismatch -
-# see AGENTS.md). WARNING: wipes that app's local data (Room DB, playback
-# positions, downloads).
-mipad-uninstall pkg:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    target=$(just mipad-connect)
-    adb -s "$target" uninstall {{pkg}}
-
-# Tail logcat from the Mi Pad 4, optionally filtered by a grep pattern
-mipad-logcat filter="":
-    #!/usr/bin/env bash
-    set -euo pipefail
-    target=$(just mipad-connect)
-    if [ -n "{{filter}}" ]; then
-        adb -s "$target" logcat | grep -i --line-buffered "{{filter}}"
-    else
-        adb -s "$target" logcat
-    fi
+# Tail the app's logcat on the Mi Pad 4 (debug build), optionally narrowed to lines containing a text.
+mipad-logcat $filter="": _require-adbhub
+    adbhub logcat mp4 --app dev.pschmitt.jollyfin.debug ${filter:+--grep "$filter"}
 
 # Build an APK remotely, fetch it, and install it on the Mi Pad 4. Same flags as `build`.
 deploy *flags:
