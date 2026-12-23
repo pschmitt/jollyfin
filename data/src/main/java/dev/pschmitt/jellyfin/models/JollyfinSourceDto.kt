@@ -29,6 +29,10 @@ data class JollyfinSourceDto(
     @ColumnInfo(defaultValue = "0") val excludeFromAutoDelete: Boolean = false,
 )
 
+/** Whether this is an unfinished download that nobody paused. */
+fun JollyfinSourceDto.resumesOnItsOwn(): Boolean =
+    path.endsWith(".download") && !pausedByUser && !pausedByBatterySaver
+
 fun JollyfinSource.toJollyfinSourceDto(itemId: UUID, path: String): JollyfinSourceDto {
     return JollyfinSourceDto(
         id = id,

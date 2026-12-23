@@ -24,6 +24,7 @@ import dev.pschmitt.jellyfin.models.JollyfinSourceType
 import dev.pschmitt.jellyfin.models.JollyfinSources
 import dev.pschmitt.jellyfin.models.JollyfinTrickplayInfo
 import dev.pschmitt.jellyfin.models.UiText
+import dev.pschmitt.jellyfin.models.resumesOnItsOwn
 import dev.pschmitt.jellyfin.models.toJollyfinEpisode
 import dev.pschmitt.jellyfin.models.toJollyfinEpisodeDto
 import dev.pschmitt.jellyfin.models.toJollyfinMediaStreamDto
@@ -235,6 +236,8 @@ class DownloaderImpl(
 
     override suspend fun pauseDownload(downloadId: Long) {
         val sourceDto = database.getSourceByDownloadId(downloadId) ?: return
+        // Stored first, so a reconcile running right now can't pick the download up again.
+        database.setSourcePausedByUser(sourceDto.id, true)
         downloadQueueRepository.cancel(sourceDto.id)
     }
 
@@ -283,7 +286,9 @@ class DownloaderImpl(
         if (promoted) {
             DownloadNotificationCoordinator.runningDownloadIds()
                 .firstOrNull { it != downloadId }
-                ?.let { victimDownloadId -> pauseDownload(victimDownloadId) }
+                ?.let { database.getSourceByDownloadId(it) }
+                // Not the user's own pause: this one goes on the next time the app is opened.
+                ?.let { victim -> downloadQueueRepository.cancel(victim.id) }
         }
     }
 
@@ -292,6 +297,7 @@ class DownloaderImpl(
             database.getSourceByDownloadId(downloadId)
                 ?: return UiText.StringResource(CoreR.string.unknown_error)
         return try {
+            database.setSourcePausedByUser(sourceDto.id, false)
             val remoteSource =
                 jellyfinRepository.getMediaSources(sourceDto.itemId, true).firstOrNull {
                     it.id == sourceDto.id
@@ -890,7 +896,7 @@ class DownloaderImpl(
         return downloadQueueRepository.progressFlow(sourceId)
     }
 
-    // Re-adopts every LOCAL source still mid-transfer (path ending ".download") that doesn't have
+    // Re-adopts every unpaused LOCAL source still mid-transfer (path ".download") that doesn't have
     // an active transfer job right now - the app was killed mid-download, VideoDownloadService
     // itself was killed while backgrounded with no live job for it, or (the case this exists to
     // catch) the service never even got to start in the first place - e.g. its
@@ -904,8 +910,7 @@ class DownloaderImpl(
     override suspend fun reconcilePendingDownloads() {
         for (sourceDto in database.getAllSources()) {
             val downloadId = sourceDto.downloadId ?: continue
-            if (sourceDto.pausedByBatterySaver) continue
-            if (!sourceDto.path.endsWith(".download")) continue
+            if (!sourceDto.resumesOnItsOwn()) continue
             if (downloadQueueRepository.hasActiveJob(sourceDto.id)) continue
             resumeDownload(downloadId)
         }
