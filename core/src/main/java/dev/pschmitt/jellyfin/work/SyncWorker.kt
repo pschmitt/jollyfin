@@ -12,10 +12,15 @@ import dev.pschmitt.jellyfin.models.JollyfinItem
 import dev.pschmitt.jellyfin.models.User
 import dev.pschmitt.jellyfin.models.toJollyfinEpisode
 import dev.pschmitt.jellyfin.models.toJollyfinMovie
+import dev.pschmitt.jellyfin.repository.isTemporaryHttpError
+import dev.pschmitt.jellyfin.repository.serverPlayedLater
+import dev.pschmitt.jellyfin.repository.toUpdate
 import dev.pschmitt.jellyfin.settings.domain.AppPreferences
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import timber.log.Timber
 
 @HiltWorker
 class SyncWorker
@@ -39,6 +44,7 @@ constructor(
         return withContext(Dispatchers.IO) {
             val servers = database.getAllServersSync()
 
+            var allSent = true
             for (server in servers) {
                 val serverWithAddressesAndUsers =
                     database.getServerWithAddressesAndUsers(server.id) ?: continue
@@ -60,37 +66,58 @@ constructor(
                             it.toJollyfinEpisode(database, user.id)
                         }
 
-                    syncUserData(jellyfinApi, user, movies)
-                    syncUserData(jellyfinApi, user, episodes)
+                    if (!syncUserData(jellyfinApi, user, movies + episodes)) allSent = false
                 }
             }
 
-            Result.success()
+            if (allSent) Result.success() else Result.retry()
         }
     }
 
+    /** Returns false if something could not be sent now but may be later. */
     private suspend fun syncUserData(
         jellyfinApi: JellyfinApi,
         user: User,
         items: List<JollyfinItem>,
-    ) {
+    ): Boolean {
+        var allSent = true
         for (item in items) {
             val userData = database.getUserDataToBeSynced(user.id, item.id) ?: continue
 
             try {
+                val serverData =
+                    jellyfinApi.userDataApi
+                        .getItemUserData(itemId = item.id, userId = user.id)
+                        .content
+                val keepServerProgress =
+                    serverPlayedLater(userData.changedAt, serverData.lastPlayedDate)
                 jellyfinApi.userDataApi.updateItemUserData(
                     itemId = item.id,
                     userId = user.id,
-                    data =
-                        UpdateUserItemDataDto(
-                            playbackPositionTicks = userData.playbackPositionTicks,
-                            isFavorite = userData.favorite,
-                            played = userData.played,
-                        ),
+                    data = userData.toUpdate(keepServerProgress),
                 )
-
+                if (keepServerProgress) {
+                    database.setPlaybackPositionTicks(
+                        item.id,
+                        user.id,
+                        serverData.playbackPositionTicks,
+                    )
+                    database.setPlayed(user.id, item.id, serverData.played)
+                    database.setLastPlayedDate(
+                        user.id,
+                        item.id,
+                        serverData.lastPlayedDate.takeIf { serverData.played },
+                    )
+                }
                 database.clearUserDataToBeSynced(user.id, item.id, userData.changedAt)
-            } catch (_: Exception) {}
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Failed to sync user data of item ${item.id}")
+                // A request the server refuses (e.g. the item is gone) is not worth repeating.
+                if (e !is InvalidStatusException || isTemporaryHttpError(e.status)) allSent = false
+            }
         }
+        return allSent
     }
 }

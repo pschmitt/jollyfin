@@ -492,10 +492,27 @@ class JellyfinRepositoryImpl(
                 jellyfinApi.sessionApi.reportPlaybackStopped(
                     PlaybackStopInfo(itemId = itemId, positionTicks = positionTicks, failed = false)
                 )
+                sendUnsyncedUserData(itemId)
             } catch (_: Exception) {
                 database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
             }
         }
+    }
+
+    /**
+     * The server just took a playback report for [itemId], so it is this device that knows best:
+     * settles what earlier failed reports left behind right away. Otherwise SyncWorker would send
+     * it at some later time, possibly over newer progress from another device.
+     */
+    private suspend fun sendUnsyncedUserData(itemId: UUID) {
+        val userId = jellyfinApi.userId!!
+        val userData = database.getUserDataToBeSynced(userId, itemId) ?: return
+        jellyfinApi.userDataApi.updateItemUserData(
+            itemId = itemId,
+            userId = userId,
+            data = userData.toUpdate(),
+        )
+        database.clearUserDataToBeSynced(userId, itemId, userData.changedAt)
     }
 
     override suspend fun postPlaybackProgress(
@@ -519,6 +536,7 @@ class JellyfinRepositoryImpl(
                         positionTicks = positionTicks,
                     )
                 )
+                sendUnsyncedUserData(itemId)
             } catch (_: Exception) {
                 database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
             }

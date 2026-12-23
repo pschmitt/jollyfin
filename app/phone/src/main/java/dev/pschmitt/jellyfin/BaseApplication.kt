@@ -31,6 +31,7 @@ import com.google.android.material.color.DynamicColors
 import dagger.hilt.android.HiltAndroidApp
 import dev.pschmitt.jellyfin.api.pvr.PvrAdvancedConfig
 import dev.pschmitt.jellyfin.api.pvr.PvrAdvancedSettings
+import dev.pschmitt.jellyfin.database.ServerDatabaseDao
 import dev.pschmitt.jellyfin.errorreporting.SentryReporting
 import dev.pschmitt.jellyfin.localcontrol.LocalControlServer
 import dev.pschmitt.jellyfin.profile.ProfileMigrationRunner
@@ -49,12 +50,13 @@ import dev.pschmitt.jellyfin.work.PreloadCalendarWorker
 import dev.pschmitt.jellyfin.work.QueueStatusScheduler
 import dev.pschmitt.jellyfin.work.RemoteConfigScheduler
 import dev.pschmitt.jellyfin.work.RenameLegacyDownloadsWorker
-import dev.pschmitt.jellyfin.work.SyncWorker
+import dev.pschmitt.jellyfin.work.UserDataSyncScheduler
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.time.ExperimentalTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okio.Path.Companion.toOkioPath
 import timber.log.Timber
@@ -78,6 +80,8 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
     @Inject lateinit var workerFactory: HiltWorkerFactory
 
     @Inject lateinit var downloader: Downloader
+
+    @Inject lateinit var database: ServerDatabaseDao
 
     @Inject lateinit var localControlServer: LocalControlServer
 
@@ -156,7 +160,11 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
         val workManager = WorkManager.getInstance(applicationContext)
 
-        scheduleUserDataSync(workManager)
+        UserDataSyncScheduler.start(
+            applicationContext,
+            database,
+            CoroutineScope(SupervisorJob() + Dispatchers.IO),
+        )
         scheduleMpvCleanup(workManager)
         scheduleAutoDownload(workManager)
         schedulePendingDownloads(workManager)
@@ -212,20 +220,6 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
             }
             .crossfade(true)
             .build()
-    }
-
-    private fun scheduleUserDataSync(workManager: WorkManager) {
-        val constraints =
-            Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-
-        val syncWorkRequest =
-            OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(constraints).build()
-
-        workManager.enqueueUniqueWork(
-            uniqueWorkName = "syncUserData",
-            existingWorkPolicy = ExistingWorkPolicy.KEEP,
-            request = syncWorkRequest,
-        )
     }
 
     private fun checkIntervalMinutes(): Long =
