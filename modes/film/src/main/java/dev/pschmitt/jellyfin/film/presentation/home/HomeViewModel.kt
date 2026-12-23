@@ -1,5 +1,6 @@
 package dev.pschmitt.jellyfin.film.presentation.home
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,6 +24,7 @@ import dev.pschmitt.jellyfin.repository.clusterSeasonsForDisplay
 import dev.pschmitt.jellyfin.settings.domain.AppPreferences
 import dev.pschmitt.jellyfin.utils.Downloader
 import dev.pschmitt.jellyfin.utils.HomeSectionKeys
+import dev.pschmitt.jellyfin.utils.LoadFreshness
 import dev.pschmitt.jellyfin.utils.homeSectionOrderFromString
 import dev.pschmitt.jellyfin.utils.homeSectionOrderToString
 import dev.pschmitt.jellyfin.utils.resolveHomeSectionOrder
@@ -98,8 +100,11 @@ constructor(
         recomputeSectionOrder()
     }
 
+    private val freshness = LoadFreshness(maxAgeMillis = 60_000L)
+
     fun loadData() {
         Timber.i("Loading data")
+        freshness.started(SystemClock.elapsedRealtime())
         viewModelScope.launch(Dispatchers.Default) {
             _state.emit(_state.value.copy(isLoading = true, error = null))
             try {
@@ -149,6 +154,14 @@ constructor(
     }
 
     fun refresh() = loadData()
+
+    /**
+     * Called when Home resumes: coming back from the player or from another app after a while
+     * refreshes Continue watching and the rest, a quick switch doesn't.
+     */
+    fun refreshIfStale() {
+        if (!_state.value.isLoading && freshness.isStale(SystemClock.elapsedRealtime())) loadData()
+    }
 
     /**
      * Cheap, network-free re-read of the persisted section order (see

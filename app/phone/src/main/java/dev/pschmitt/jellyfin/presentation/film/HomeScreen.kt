@@ -101,9 +101,10 @@ fun HomeScreen(
     LaunchedEffect(true) { viewModel.loadData() }
 
     // Picks up a reorder made from the "Customize home screen" settings screen as soon as Home
-    // resumes - cheap (no network), unlike loadData() above which only runs once on first entry.
+    // resumes - cheap (no network). The content itself is only loaded again once it is a bit old.
     LifecycleResumeEffect(Unit) {
         viewModel.refreshSectionOrder()
+        viewModel.refreshIfStale()
         onPauseOrDispose {}
     }
 
