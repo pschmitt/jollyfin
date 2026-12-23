@@ -17,6 +17,7 @@ import timber.log.Timber
  * place.
  */
 class AutoDownloadRuleEvaluator {
+    /** Returns false if something could not be looked up or queued, so trying again may help. */
     suspend fun evaluate(
         rule: AutoDownloadRuleDto,
         database: ServerDatabaseDao,
@@ -24,8 +25,8 @@ class AutoDownloadRuleEvaluator {
         downloader: Downloader,
         appPreferences: AppPreferences,
         onlyUnwatched: Boolean = false,
-    ) {
-        if (!rule.enabled) return
+    ): Boolean {
+        if (!rule.enabled) return true
 
         // Resolved once per evaluate() call, not per episode - the preference can't change
         // mid-loop, and this is what makes every episode land on the user's actually-configured
@@ -52,8 +53,9 @@ class AutoDownloadRuleEvaluator {
                 }
             } catch (e: Exception) {
                 Timber.e(e, "Failed to evaluate auto-download rule ${rule.id}")
-                return
+                return false
             }
+        var complete = true
 
         for (seasonId in seasonIds) {
             val episodes =
@@ -65,6 +67,7 @@ class AutoDownloadRuleEvaluator {
                     )
                 } catch (e: Exception) {
                     Timber.e(e, "Failed to fetch episodes for season $seasonId")
+                    complete = false
                     continue
                 }
 
@@ -94,17 +97,21 @@ class AutoDownloadRuleEvaluator {
                         Timber.i(
                             "Max download size reached - skipping remaining auto-downloads for rule ${rule.id}"
                         )
-                        return
+                        return complete
                     }
 
                     val source = episode.sources.firstOrNull() ?: continue
-                    downloader.downloadItem(episode, source.id, storageIndex = storageIndex)
+                    val (downloadId, _) =
+                        downloader.downloadItem(episode, source.id, storageIndex = storageIndex)
+                    if (downloadId == -1L) complete = false
                     totalDownloadedBytes += source.size
                 } catch (e: Exception) {
                     Timber.e(e, "Failed to queue download for episode ${episode.id}")
+                    complete = false
                 }
             }
         }
+        return complete
     }
 }
 

@@ -12,6 +12,7 @@ import dev.pschmitt.jellyfin.utils.AutoDownloadRuleEvaluator
 import dev.pschmitt.jellyfin.utils.Downloader
 import dev.pschmitt.jellyfin.utils.clearDownloads
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,6 +20,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.DisplayPreferencesDto
 import timber.log.Timber
 
@@ -299,11 +301,20 @@ class RemoteConfigRepositoryImpl(
                         thisDeviceActiveRules = currentActiveRuleSummaries(),
                     )
 
-                plan.commandsToApply.forEach { applyCommand(it) }
+                val failed = applyRemoteCommands(plan.commandsToApply, ::applyCommand)
+                val done = plan.commandsToApply - failed.toSet()
+                val pending = allCommands.filter { it in plan.remainingCommands || it in failed }
 
+                if (
+                    done.isEmpty() &&
+                        pending.size == allCommands.size &&
+                        !deviceRegistryNeedsUpdate(thisId, now, devices, plan.newDevices)
+                ) {
+                    return@withLock
+                }
                 writeBucket(
                     bucket,
-                    KEY_PENDING to json.encodeToString(plan.remainingCommands),
+                    KEY_PENDING to json.encodeToString(pending),
                     KEY_DEVICES to json.encodeToString(plan.newDevices),
                 )
             }
@@ -343,18 +354,34 @@ class RemoteConfigRepositoryImpl(
             }
     }
 
-    private suspend fun applyCommand(command: RemoteConfigCommand) {
+    /** Returns false if the command should stay queued for the next sync. */
+    private suspend fun applyCommand(command: RemoteConfigCommand): Boolean =
         try {
             when (command) {
-                is RemoteConfigCommand.ReconcileRules -> applyReconcileRules(command)
+                is RemoteConfigCommand.ReconcileRules -> {
+                    applyReconcileRules(command)
+                    true
+                }
                 is RemoteConfigCommand.EvaluateNow -> applyEvaluateNow(command)
                 is RemoteConfigCommand.DownloadItem -> applyDownloadItem(command)
-                is RemoteConfigCommand.SetRuleEnabled -> applySetRuleEnabled(command)
+                is RemoteConfigCommand.SetRuleEnabled -> {
+                    applySetRuleEnabled(command)
+                    true
+                }
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalArgumentException) {
+            // A malformed id stays malformed.
+            Timber.e(e, "Dropping invalid remote command ${command.id}")
+            true
+        } catch (e: InvalidStatusException) {
+            Timber.e(e, "Server refused what remote command ${command.id} needs")
+            !isTemporaryHttpError(e.status)
         } catch (e: Exception) {
-            Timber.e(e, "Failed to apply remote command ${command.id}")
+            Timber.e(e, "Failed to apply remote command ${command.id}, keeping it")
+            false
         }
-    }
 
     private suspend fun applyReconcileRules(command: RemoteConfigCommand.ReconcileRules) {
         val userId = UUID.fromString(command.userId)
@@ -384,7 +411,8 @@ class RemoteConfigRepositoryImpl(
         }
     }
 
-    private suspend fun applyEvaluateNow(command: RemoteConfigCommand.EvaluateNow) {
+    private suspend fun applyEvaluateNow(command: RemoteConfigCommand.EvaluateNow): Boolean {
+        var complete = true
         val userId = UUID.fromString(command.userId)
         val seriesId = UUID.fromString(command.seriesId)
         val evaluator = AutoDownloadRuleEvaluator()
@@ -402,15 +430,18 @@ class RemoteConfigRepositoryImpl(
                     createdAt = command.createdAt,
                     onlyNewEpisodes = false,
                 )
-            evaluator.evaluate(
-                transientRule,
-                database,
-                jellyfinRepository,
-                downloader,
-                appPreferences,
-                command.onlyUnwatched,
-            )
+            val evaluated =
+                evaluator.evaluate(
+                    transientRule,
+                    database,
+                    jellyfinRepository,
+                    downloader,
+                    appPreferences,
+                    command.onlyUnwatched,
+                )
+            if (!evaluated) complete = false
         }
+        return complete
     }
 
     private suspend fun applySetRuleEnabled(command: RemoteConfigCommand.SetRuleEnabled) {
@@ -422,9 +453,18 @@ class RemoteConfigRepositoryImpl(
         )
     }
 
-    private suspend fun applyDownloadItem(command: RemoteConfigCommand.DownloadItem) {
-        val item = jellyfinRepository.getItem(UUID.fromString(command.itemId)) ?: return
-        downloader.downloadItem(item, command.sourceId, downloader.resolvePreferredStorageIndex())
+    private suspend fun applyDownloadItem(command: RemoteConfigCommand.DownloadItem): Boolean {
+        val itemId = UUID.fromString(command.itemId)
+        // Already here or on its way, e.g. from an attempt whose result could not be written back.
+        if (database.getSources(itemId).isNotEmpty()) return true
+        val item = jellyfinRepository.getItem(itemId) ?: return true
+        val (downloadId, _) =
+            downloader.downloadItem(
+                item,
+                command.sourceId,
+                downloader.resolvePreferredStorageIndex(),
+            )
+        return downloadId != -1L
     }
 
     private suspend fun fetchBucket(): DisplayPreferencesDto =

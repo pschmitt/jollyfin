@@ -12,6 +12,9 @@ const val REMOTE_CONFIG_MAX_COMMAND_AGE_MILLIS = 30L * 24 * 60 * 60 * 1000
 // still addressed to it dropped as dead-letter alongside it).
 const val REMOTE_CONFIG_DEVICE_TTL_MILLIS = 90L * 24 * 60 * 60 * 1000
 
+// How often an otherwise unchanged device refreshes its "last seen" time on the server.
+const val REMOTE_CONFIG_HEARTBEAT_MILLIS = 60L * 60 * 1000
+
 data class RemoteConfigSyncPlan(
     val commandsToApply: List<RemoteConfigCommand>,
     val remainingCommands: List<RemoteConfigCommand>,
@@ -78,4 +81,51 @@ fun planRemoteConfigSync(
             )
 
     return RemoteConfigSyncPlan(toApply, remaining, newDevices)
+}
+
+/**
+ * Runs [apply] on each of [commands] in order and returns the ones to keep queued because it
+ * returned false. Rule changes for a show wait for a failed earlier one: applying them out of order
+ * would let the older change win in the end. Kept commands still expire after
+ * [REMOTE_CONFIG_MAX_COMMAND_AGE_MILLIS].
+ */
+suspend fun applyRemoteCommands(
+    commands: List<RemoteConfigCommand>,
+    apply: suspend (RemoteConfigCommand) -> Boolean,
+): List<RemoteConfigCommand> {
+    val waitingShows = mutableSetOf<String>()
+    return commands.filterNot { command ->
+        val show = command.ruleShowKey()
+        val done = show !in waitingShows && apply(command)
+        if (!done && show != null) waitingShows += show
+        done
+    }
+}
+
+private fun RemoteConfigCommand.ruleShowKey(): String? =
+    when (this) {
+        is RemoteConfigCommand.ReconcileRules -> "$serverId/$userId/$seriesId"
+        is RemoteConfigCommand.SetRuleEnabled -> "$serverId/$userId/$seriesId"
+        is RemoteConfigCommand.EvaluateNow,
+        is RemoteConfigCommand.DownloadItem -> null
+    }
+
+/**
+ * Whether the device registry needs writing: something other than this device's own heartbeat
+ * changed, or that one is getting old.
+ */
+fun deviceRegistryNeedsUpdate(
+    thisDeviceId: String,
+    now: Long,
+    current: List<RemoteDeviceInfo>,
+    updated: List<RemoteDeviceInfo>,
+): Boolean {
+    val self = current.find { it.id == thisDeviceId } ?: return true
+    if (now - self.lastSeenMillis >= REMOTE_CONFIG_HEARTBEAT_MILLIS) return true
+    return current.toSet() !=
+        updated
+            .map {
+                if (it.id == thisDeviceId) it.copy(lastSeenMillis = self.lastSeenMillis) else it
+            }
+            .toSet()
 }

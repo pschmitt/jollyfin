@@ -3,7 +3,9 @@ package dev.pschmitt.jellyfin.repository
 import dev.pschmitt.jellyfin.models.RemoteActiveRuleSummary
 import dev.pschmitt.jellyfin.models.RemoteConfigCommand
 import dev.pschmitt.jellyfin.models.RemoteDeviceInfo
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -214,5 +216,48 @@ class RemoteConfigSyncPlanTest {
 
         val self = plan.newDevices.find { it.id == "this" }
         assertEquals(summary, self?.activeRules)
+    }
+
+    @Test
+    fun `keeps only the commands that failed`() = runBlocking {
+        val ok = downloadItemCommand(id = "ok")
+        val failing = downloadItemCommand(id = "failing")
+
+        assertEquals(
+            listOf(failing),
+            applyRemoteCommands(listOf(ok, failing)) { it.id == "ok" },
+        )
+    }
+
+    @Test
+    fun `a rule change waits for a failed earlier one of the same show`() = runBlocking {
+        val older = command(id = "older")
+        val newer = command(id = "newer")
+        val download = downloadItemCommand(id = "download")
+        val tried = mutableListOf<String>()
+
+        val kept =
+            applyRemoteCommands(listOf(older, newer, download)) {
+                tried += it.id
+                it.id != "older"
+            }
+
+        assertEquals(listOf(older, newer), kept)
+        assertEquals(listOf("older", "download"), tried)
+    }
+
+    @Test
+    fun `writes the registry only for changes or an old heartbeat`() {
+        val self = RemoteDeviceInfo(id = "this", name = "Pixel", lastSeenMillis = 0L)
+        val soon = REMOTE_CONFIG_HEARTBEAT_MILLIS - 1
+        val updated = listOf(self.copy(lastSeenMillis = soon))
+
+        fun needsUpdate(now: Long, current: List<RemoteDeviceInfo>, new: List<RemoteDeviceInfo>) =
+            deviceRegistryNeedsUpdate("this", now, current, new)
+
+        assertFalse(needsUpdate(soon, listOf(self), updated))
+        assertTrue(needsUpdate(REMOTE_CONFIG_HEARTBEAT_MILLIS, listOf(self), updated))
+        assertTrue(needsUpdate(soon, listOf(self), listOf(updated.single().copy(name = "New"))))
+        assertTrue(needsUpdate(soon, emptyList(), updated))
     }
 }
