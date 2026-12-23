@@ -76,6 +76,9 @@ class AutoDownloadRuleEvaluator {
                     // A sources row already exists the moment a download is enqueued (before it
                     // finishes), so its mere presence covers downloaded/queued/running alike.
                     if (database.getSources(episode.id).isNotEmpty()) continue
+                    if (!mayDownloadAgain(rule, database.isExcludedFromAutoDownload(episode.id))) {
+                        continue
+                    }
 
                     if (
                         !coversEpisode(
@@ -104,6 +107,13 @@ class AutoDownloadRuleEvaluator {
         }
     }
 }
+
+/**
+ * Whether [rule] may fetch an episode whose download was deleted ([deleted]). Saved rules may not;
+ * a one-off "download what matches now" (a rule that was never saved, so without an id) may.
+ */
+fun mayDownloadAgain(rule: AutoDownloadRuleDto, deleted: Boolean): Boolean =
+    !deleted || rule.id == 0L
 
 /**
  * Whether [rule] would download [episode] right now - the same enabled/scope/onlyUnwatched/

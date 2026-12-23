@@ -53,6 +53,8 @@ interface Downloader {
     // prioritize a whole show's queued episodes over other shows'.
     suspend fun forceDownloadGroup(downloadIds: List<Long>)
 
+    // Deletes the download. Auto-download rules leave a deleted episode alone until it is
+    // downloaded by hand or a rule for its show is set up anew.
     suspend fun deleteItem(item: JollyfinItem, source: JollyfinSource)
 
     fun getProgressFlow(downloadId: Long): Flow<DownloadProgress>

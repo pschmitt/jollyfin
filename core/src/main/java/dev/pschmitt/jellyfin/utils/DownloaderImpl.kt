@@ -14,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.workDataOf
 import dev.pschmitt.jellyfin.core.R as CoreR
 import dev.pschmitt.jellyfin.database.ServerDatabaseDao
+import dev.pschmitt.jellyfin.models.AutoDownloadExclusionDto
 import dev.pschmitt.jellyfin.models.JollyfinEpisode
 import dev.pschmitt.jellyfin.models.JollyfinItem
 import dev.pschmitt.jellyfin.models.JollyfinMediaStreamDto
@@ -168,6 +169,7 @@ class DownloaderImpl(
             val sourceDto = source.toJollyfinSourceDto(item.id, path.path.orEmpty())
 
             database.insertSource(sourceDto.copy(downloadId = downloadId))
+            database.deleteAutoDownloadExclusion(item.id)
             database.insertUserData(item.toJollyfinUserDataDto(jellyfinRepository.getUserId()))
 
             // Enqueue only after the sources row exists - VideoDownloadService updates that row by
@@ -201,9 +203,9 @@ class DownloaderImpl(
         } catch (e: Exception) {
             try {
                 val source = jellyfinRepository.getMediaSources(item.id).first { it.id == sourceId }
-                deleteItem(item, source)
+                removeDownload(item, source)
             } catch (_: Exception) {}
-            // deleteItem() above only sees the remote source, so it can't know about the
+            // removeDownload() above only sees the remote source, so it can't know about the
             // placeholder reservePath() created for the download.
             reservedFile?.let { deleteDownloadFile(it.path) }
             Timber.e(e)
@@ -476,6 +478,15 @@ class DownloaderImpl(
     }
 
     override suspend fun deleteItem(item: JollyfinItem, source: JollyfinSource) {
+        if (item is JollyfinEpisode) {
+            database.insertAutoDownloadExclusion(
+                AutoDownloadExclusionDto(item.id, item.seriesId, item.seasonId)
+            )
+        }
+        removeDownload(item, source)
+    }
+
+    private fun removeDownload(item: JollyfinItem, source: JollyfinSource) {
         when (item) {
             is JollyfinMovie -> {
                 database.deleteMovie(item.id)

@@ -17,6 +17,9 @@ class AutoDownloadRuleRepositoryImpl(private val database: ServerDatabaseDao) :
     ): AutoDownloadRuleDto =
         withContext(Dispatchers.IO) {
             val existing = database.getShowAutoDownloadRule(serverId, userId, seriesId)
+            if (enabled && existing?.enabled != true) {
+                database.deleteAutoDownloadExclusionsForShow(seriesId)
+            }
             val rule =
                 upsertRule(existing, serverId, userId, seriesId, seasonId = null, enabled = enabled)
             if (enabled) {
@@ -46,6 +49,11 @@ class AutoDownloadRuleRepositoryImpl(private val database: ServerDatabaseDao) :
         seasonId: UUID?,
         enabled: Boolean,
     ): AutoDownloadRuleDto {
+        // Setting up a rule asks for its episodes again, also those deleted earlier. For a whole
+        // show setShowRuleEnabled does this: reconcileRules only has a show rule for new seasons.
+        if (seasonId != null && enabled && existing?.enabled != true) {
+            database.deleteAutoDownloadExclusionsForSeason(seasonId)
+        }
         if (existing != null) {
             val updated = existing.copy(enabled = enabled)
             database.updateAutoDownloadRule(updated)
