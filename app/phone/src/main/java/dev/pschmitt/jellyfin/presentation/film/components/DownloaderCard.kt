@@ -64,7 +64,8 @@ fun DownloaderCard(
     val textColor =
         when (state.status) {
             DownloadManager.STATUS_PAUSED,
-            DownloadProgress.STATUS_AWAITING_FOREGROUND -> Color.Yellow
+            DownloadProgress.STATUS_AWAITING_FOREGROUND,
+            DownloadProgress.STATUS_AWAITING_NETWORK -> Color.Yellow
             DownloadManager.STATUS_FAILED -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.onSurface
         }
@@ -76,6 +77,8 @@ fun DownloaderCard(
                 DownloadManager.STATUS_PAUSED -> stringResource(CoreR.string.download_paused)
                 DownloadProgress.STATUS_AWAITING_FOREGROUND ->
                     stringResource(CoreR.string.download_awaiting_foreground)
+                DownloadProgress.STATUS_AWAITING_NETWORK ->
+                    stringResource(CoreR.string.download_awaiting_network)
                 DownloadManager.STATUS_FAILED -> stringResource(CoreR.string.download_failed)
                 DownloadProgress.STATUS_VERIFYING -> stringResource(CoreR.string.download_verifying)
                 else -> stringResource(CoreR.string.download_downloading)
@@ -84,7 +87,8 @@ fun DownloaderCard(
     val progressIndicatorColor =
         when (state.status) {
             DownloadManager.STATUS_PAUSED,
-            DownloadProgress.STATUS_AWAITING_FOREGROUND -> Color.Yellow
+            DownloadProgress.STATUS_AWAITING_FOREGROUND,
+            DownloadProgress.STATUS_AWAITING_NETWORK -> Color.Yellow
             DownloadManager.STATUS_SUCCESSFUL -> Color.Green
             DownloadManager.STATUS_FAILED -> MaterialTheme.colorScheme.error
             else -> ProgressIndicatorDefaults.linearColor
@@ -123,7 +127,8 @@ fun DownloaderCard(
                 }
                 Spacer(Modifier.height(MaterialTheme.spacings.small))
                 when (state.status) {
-                    DownloadManager.STATUS_PENDING -> {
+                    DownloadManager.STATUS_PENDING,
+                    DownloadProgress.STATUS_AWAITING_NETWORK -> {
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                     else -> {
@@ -182,7 +187,8 @@ fun DownloaderCard(
                         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small)
                     ) {
                         when (state.status) {
-                            DownloadManager.STATUS_PENDING -> {
+                            DownloadManager.STATUS_PENDING,
+                            DownloadProgress.STATUS_AWAITING_NETWORK -> {
                                 FilledTonalIconButton(onClick = onForceClick) {
                                     Icon(
                                         painter = painterResource(CoreR.drawable.ic_fast_forward),

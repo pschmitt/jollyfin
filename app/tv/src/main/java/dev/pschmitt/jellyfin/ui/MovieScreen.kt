@@ -356,6 +356,9 @@ private fun MovieScreenLayout(
                                         stringResource(
                                             id = CoreR.string.download_awaiting_foreground
                                         )
+                                    downloaderState.status ==
+                                        DownloadProgress.STATUS_AWAITING_NETWORK ->
+                                        stringResource(id = CoreR.string.download_awaiting_network)
                                     downloaderState.status == DownloadProgress.STATUS_VERIFYING ->
                                         stringResource(id = CoreR.string.download_verifying)
                                     downloaderState.progress > 0f ->

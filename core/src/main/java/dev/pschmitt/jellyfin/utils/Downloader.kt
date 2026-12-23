@@ -43,7 +43,9 @@ interface Downloader {
     suspend fun resumeBatterySaverPausedDownloads()
 
     // Jumps a queued download to the front of the line, pausing one other running download to
-    // make room for it. No-op if downloadId isn't currently queued (e.g. it already started).
+    // make room for it. One that waits for an allowed network starts on the current one instead,
+    // despite the mobile data/roaming settings. No-op if downloadId isn't currently queued (e.g. it
+    // already started).
     suspend fun forceDownload(downloadId: Long)
 
     // Moves every id in downloadIds to the front of the queue (in list order) and force-starts

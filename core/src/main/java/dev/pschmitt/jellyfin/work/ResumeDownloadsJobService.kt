@@ -10,6 +10,7 @@ import android.content.Intent
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
+import dev.pschmitt.jellyfin.settings.domain.AppPreferences
 import timber.log.Timber
 
 /**
@@ -43,7 +44,7 @@ class ResumeDownloadsJobService : JobService() {
     companion object {
         private const val JOB_ID = 279_412_100
 
-        fun schedule(context: Context) {
+        fun schedule(context: Context, appPreferences: AppPreferences) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
             val jobScheduler = context.getSystemService(JobScheduler::class.java) ?: return
             val jobInfo =
@@ -52,10 +53,19 @@ class ResumeDownloadsJobService : JobService() {
                         ComponentName(context, ResumeDownloadsJobService::class.java),
                     )
                     .setUserInitiated(true)
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setRequiredNetworkType(requiredNetworkType(appPreferences))
                     .build()
             jobScheduler.schedule(jobInfo)
         }
+
+        private fun requiredNetworkType(appPreferences: AppPreferences): Int =
+            when {
+                !appPreferences.getValue(appPreferences.downloadOverMobileData) ->
+                    JobInfo.NETWORK_TYPE_UNMETERED
+                !appPreferences.getValue(appPreferences.downloadWhenRoaming) ->
+                    JobInfo.NETWORK_TYPE_NOT_ROAMING
+                else -> JobInfo.NETWORK_TYPE_ANY
+            }
 
         fun cancel(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return

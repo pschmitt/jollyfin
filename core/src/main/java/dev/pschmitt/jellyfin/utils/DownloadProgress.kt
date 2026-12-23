@@ -27,5 +27,9 @@ data class DownloadProgress(
         // now (app is fully backgrounded, Android refused the start) and is waiting for the app to
         // be foregrounded again (or, on API 34+, for the user-initiated-job backstop to wake it).
         const val STATUS_AWAITING_FOREGROUND = 33
+
+        // Synthetic status - there is no network the download settings allow (offline, or mobile
+        // data/roaming while those are off). Goes on by itself once there is one.
+        const val STATUS_AWAITING_NETWORK = 34
     }
 }

@@ -24,5 +24,6 @@ data class DownloaderState(
                     DownloadManager.STATUS_FAILED,
                     DownloadProgress.STATUS_VERIFYING,
                     DownloadProgress.STATUS_AWAITING_FOREGROUND,
+                    DownloadProgress.STATUS_AWAITING_NETWORK,
                 )
 }

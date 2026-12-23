@@ -22,6 +22,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import timber.log.Timber
@@ -48,6 +57,7 @@ class VideoDownloadService : Service() {
     @Inject lateinit var database: ServerDatabaseDao
     @Inject lateinit var appPreferences: AppPreferences
     @Inject lateinit var downloadQueueRepository: DownloadQueueRepository
+    @Inject lateinit var downloadNetworkMonitor: DownloadNetworkMonitor
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val transferEngine = VideoTransferEngine()
@@ -73,7 +83,7 @@ class VideoDownloadService : Service() {
             downloadQueueRepository.markAwaitingForeground(
                 downloadQueueRepository.unclaimedRequests().map { it.sourceId }
             )
-            ResumeDownloadsJobService.schedule(applicationContext)
+            ResumeDownloadsJobService.schedule(applicationContext, appPreferences)
             stopSelf()
         }
     }
@@ -81,6 +91,17 @@ class VideoDownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         sync()
         return START_NOT_STICKY
+    }
+
+    // Android 15+ ends a data sync service after a few hours in the background, which waiting for
+    // Wi-Fi can reach. Not stopping here would crash the app.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        Timber.w("VideoDownloadService reached the time limit for foreground services")
+        serviceScope.coroutineContext[Job]?.cancel()
+        downloadQueueRepository.markAwaitingForeground(downloadQueueRepository.pendingSourceIds())
+        ResumeDownloadsJobService.schedule(applicationContext, appPreferences)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onDestroy() {
@@ -118,25 +139,50 @@ class VideoDownloadService : Service() {
         val completionNotificationId = sourceId.hashCode()
 
         try {
-            reportQueued(sourceId, downloadId, itemName)
-            val maxParallel = appPreferences.getValue(appPreferences.maxParallelDownloads)
-            DownloadSlotLimiter.acquire(sourceId, maxParallel)
-            try {
+            val retry = TransferRetry()
+            while (true) {
+                awaitAllowedNetwork(sourceId, downloadId, itemName)
+                reportQueued(sourceId, downloadId, itemName)
+                val maxParallel = appPreferences.getValue(appPreferences.maxParallelDownloads)
+                DownloadSlotLimiter.acquire(sourceId, maxParallel)
+                val bytesBefore = File(destinationPath).length()
+                val retryDelay =
+                    try {
+                        downloadQueueRepository.updateProgress(
+                            sourceId,
+                            DownloadProgress(status = android.app.DownloadManager.STATUS_RUNNING),
+                        )
+                        reportProgress(sourceId, downloadId, itemName, 0, 0L, 0L, 0L)
+                        val finished =
+                            whileNetworkAllowed(sourceId) {
+                                downloadToFile(
+                                    sourceUrl,
+                                    destinationPath,
+                                    expectedSize,
+                                    sourceId,
+                                    downloadId,
+                                    itemName,
+                                )
+                            }
+                        if (finished) break
+                        0L
+                    } catch (e: IOException) {
+                        val madeProgress = File(destinationPath).length() > bytesBefore
+                        val delay = retry.delayAfter(e, madeProgress) ?: throw e
+                        Timber.w(
+                            e,
+                            "Transfer of source $sourceId failed, next attempt in $delay ms",
+                        )
+                        delay
+                    } finally {
+                        withContext(NonCancellable) { DownloadSlotLimiter.release() }
+                    }
                 downloadQueueRepository.updateProgress(
                     sourceId,
-                    DownloadProgress(status = android.app.DownloadManager.STATUS_RUNNING),
+                    DownloadProgress(status = android.app.DownloadManager.STATUS_PENDING),
                 )
-                reportProgress(sourceId, downloadId, itemName, 0, 0L, 0L, 0L)
-                downloadToFile(
-                    sourceUrl,
-                    destinationPath,
-                    expectedSize,
-                    sourceId,
-                    downloadId,
-                    itemName,
-                )
-            } finally {
-                withContext(NonCancellable) { DownloadSlotLimiter.release() }
+                reportQueued(sourceId, downloadId, itemName)
+                delay(retryDelay)
             }
 
             val checksum = verifyAndHash(File(destinationPath), sourceId, downloadId, itemName)
@@ -159,6 +205,61 @@ class VideoDownloadService : Service() {
             DownloadNotificationCoordinator.remove(applicationContext, sourceId)
             notify(completionNotificationId, failedNotification(itemName))
             downloadQueueRepository.markFailed(sourceId)
+        }
+    }
+
+    /** Whether [sourceId] may transfer right now, following network and settings changes. */
+    private fun networkAllowed(sourceId: String): Flow<Boolean> =
+        combine(
+                downloadNetworkMonitor.state,
+                downloadQueueRepository.ignoresNetworkSettings(sourceId),
+            ) { network, anyNetwork ->
+                network.allows(anyNetwork)
+            }
+            .distinctUntilChanged()
+
+    private suspend fun awaitAllowedNetwork(
+        sourceId: String,
+        downloadId: Long,
+        itemName: String,
+    ) {
+        networkAllowed(sourceId).first { allowed ->
+            if (!allowed) {
+                downloadQueueRepository.updateProgress(
+                    sourceId,
+                    DownloadProgress(status = DownloadProgress.STATUS_AWAITING_NETWORK),
+                )
+                reportQueued(sourceId, downloadId, itemName, awaitingNetwork = true)
+            }
+            allowed
+        }
+        downloadQueueRepository.updateProgress(
+            sourceId,
+            DownloadProgress(status = android.app.DownloadManager.STATUS_PENDING),
+        )
+    }
+
+    /**
+     * Runs [transfer] until it is done (true) or the network is no longer allowed (false). The
+     * partial file stays, so the next attempt goes on from there.
+     */
+    private suspend fun whileNetworkAllowed(
+        sourceId: String,
+        transfer: suspend () -> Unit,
+    ): Boolean = coroutineScope {
+        val running = async { transfer() }
+        val watcher = launch {
+            networkAllowed(sourceId).first { !it }
+            running.cancel()
+        }
+        try {
+            running.await()
+            true
+        } catch (e: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            false
+        } finally {
+            watcher.cancel()
         }
     }
 
@@ -241,7 +342,12 @@ class VideoDownloadService : Service() {
         }
     }
 
-    private fun reportQueued(sourceId: String, downloadId: Long, itemName: String) {
+    private fun reportQueued(
+        sourceId: String,
+        downloadId: Long,
+        itemName: String,
+        awaitingNetwork: Boolean = false,
+    ) {
         DownloadNotificationCoordinator.update(
             applicationContext,
             sourceId,
@@ -249,6 +355,7 @@ class VideoDownloadService : Service() {
                 itemName = itemName,
                 downloadId = downloadId,
                 queued = true,
+                awaitingNetwork = awaitingNetwork,
             ),
         )
     }

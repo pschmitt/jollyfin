@@ -40,10 +40,13 @@ data class VideoDownloadRequest(
 class DownloadQueueRepository @Inject constructor() {
     private val requests = ConcurrentHashMap<String, VideoDownloadRequest>()
     private val jobs = ConcurrentHashMap<String, Job>()
+    private val anyNetwork = MutableStateFlow<Set<String>>(emptySet())
     private val progress = MutableStateFlow<Map<String, DownloadProgress>>(emptyMap())
 
     fun enqueue(request: VideoDownloadRequest) {
         requests[request.sourceId] = request
+        // Already being worked on (e.g. waiting for the network): its status stays the real one.
+        if (hasActiveJob(request.sourceId)) return
         setProgress(request.sourceId, DownloadProgress(status = DownloadManager.STATUS_PENDING))
     }
 
@@ -64,12 +67,29 @@ class DownloadQueueRepository @Inject constructor() {
 
     fun hasWork(): Boolean = requests.isNotEmpty()
 
+    fun pendingSourceIds(): List<String> = requests.keys.toList()
+
+    /** Whether the user started [sourceId] explicitly despite the network settings. */
+    fun ignoresNetworkSettings(sourceId: String): Flow<Boolean> = anyNetwork.map {
+        sourceId in it
+    }
+
+    /**
+     * Lets a download that waits for an allowed network use the current one, until it ends or is
+     * paused. Returns false, changing nothing, if [sourceId] isn't waiting for the network.
+     */
+    fun startOnAnyNetwork(sourceId: String): Boolean {
+        val waiting = progress.value[sourceId]?.status == DownloadProgress.STATUS_AWAITING_NETWORK
+        if (waiting) anyNetwork.update { it + sourceId }
+        return waiting
+    }
+
     /**
      * Used by pause/cancel - stops the transfer coroutine (if any) and drops the pending request.
      */
     fun cancel(sourceId: String, pausedByBatterySaver: Boolean = false) {
         jobs.remove(sourceId)?.cancel()
-        requests.remove(sourceId)
+        forget(sourceId)
         setProgress(
             sourceId,
             DownloadProgress(
@@ -81,13 +101,13 @@ class DownloadQueueRepository @Inject constructor() {
 
     fun markFailed(sourceId: String) {
         jobs.remove(sourceId)
-        requests.remove(sourceId)
+        forget(sourceId)
         setProgress(sourceId, DownloadProgress(status = DownloadManager.STATUS_FAILED))
     }
 
     fun markSucceeded(sourceId: String) {
         jobs.remove(sourceId)
-        requests.remove(sourceId)
+        forget(sourceId)
         setProgress(
             sourceId,
             DownloadProgress(status = DownloadManager.STATUS_SUCCESSFUL, percent = 100),
@@ -104,6 +124,11 @@ class DownloadQueueRepository @Inject constructor() {
         sourceIds.forEach {
             setProgress(it, DownloadProgress(status = DownloadProgress.STATUS_AWAITING_FOREGROUND))
         }
+    }
+
+    private fun forget(sourceId: String) {
+        requests.remove(sourceId)
+        anyNetwork.update { it - sourceId }
     }
 
     fun updateProgress(sourceId: String, value: DownloadProgress) = setProgress(sourceId, value)

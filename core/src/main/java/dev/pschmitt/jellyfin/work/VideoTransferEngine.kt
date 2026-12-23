@@ -44,7 +44,7 @@ internal class VideoTransferEngine {
 
         client.newCall(requestBuilder.build()).execute().use { response ->
             if (!response.isSuccessful) {
-                throw IOException("Unexpected response ${response.code} for $sourceUrl")
+                throw HttpStatusException(response.code, sourceUrl)
             }
 
             val append = response.code == 206 && downloadedSoFar > 0

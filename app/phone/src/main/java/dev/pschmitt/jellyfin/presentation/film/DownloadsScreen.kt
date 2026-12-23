@@ -873,8 +873,11 @@ private fun DownloadsScreenLayout(
                             groupIds.isNotEmpty() && state.selectedIds.containsAll(groupIds)
                         val hasQueuedEpisode =
                             group.episodes.any {
-                                state.downloadProgress[it.id]?.status ==
-                                    DownloadManager.STATUS_PENDING
+                                state.downloadProgress[it.id]?.status in
+                                    setOf(
+                                        DownloadManager.STATUS_PENDING,
+                                        DownloadProgress.STATUS_AWAITING_NETWORK,
+                                    )
                             }
                         val hasActiveDownload =
                             group.episodes.any {
@@ -1620,6 +1623,7 @@ private fun DownloadRow(
     // DownloadQueueRepository.markAwaitingForeground.
     val isAwaitingForeground = activeProgress?.status == DownloadProgress.STATUS_AWAITING_FOREGROUND
     val showResumeAction = isPaused || isAwaitingForeground
+    val isAwaitingNetwork = activeProgress?.status == DownloadProgress.STATUS_AWAITING_NETWORK
     // Only meaningful once the row has settled (not mid-download/mid-move, where the file is
     // legitimately incomplete/absent right now) - a resting completed source is never
     // legitimately 0 bytes, so outside those states it means the file vanished from disk.
@@ -1701,6 +1705,8 @@ private fun DownloadRow(
                                             stringResource(
                                                 CoreR.string.download_awaiting_foreground
                                             )
+                                        isAwaitingNetwork ->
+                                            stringResource(CoreR.string.download_awaiting_network)
                                         isVerifying ->
                                             stringResource(CoreR.string.download_verifying)
                                         activeProgress.percent >= 0 ->
@@ -1718,7 +1724,7 @@ private fun DownloadRow(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (!isPending && !isAwaitingForeground) {
+                        if (!isPending && !isAwaitingForeground && !isAwaitingNetwork) {
                             Spacer(modifier = Modifier.height(4.dp))
                             LinearProgressIndicator(
                                 progress = { activeProgress.percent.coerceAtLeast(0) / 100f },
@@ -1801,7 +1807,7 @@ private fun DownloadRow(
                     Checkbox(checked = checked, onCheckedChange = { onToggleSelection() })
                 }
                 activeProgress != null -> {
-                    if (isPending) {
+                    if (isPending || isAwaitingNetwork) {
                         IconButton(onClick = { onDownloadAction(DownloadAction.Force) }) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_fast_forward),

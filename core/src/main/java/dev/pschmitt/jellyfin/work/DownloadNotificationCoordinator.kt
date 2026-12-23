@@ -27,6 +27,7 @@ internal object DownloadNotificationCoordinator {
         val itemName: String,
         val downloadId: Long,
         val queued: Boolean,
+        val awaitingNetwork: Boolean = false,
         val verifying: Boolean = false,
         val percent: Int = -1,
         val downloadedBytes: Long = 0L,
@@ -77,7 +78,7 @@ internal object DownloadNotificationCoordinator {
         builder.setContentTitle(context.getString(CoreR.string.downloading_item, entry.itemName))
         if (entry.queued) {
             builder
-                .setContentText(context.getString(CoreR.string.download_queued))
+                .setContentText(queuedText(context, entry))
                 .setProgress(0, 0, true)
                 .addAction(
                     CoreR.drawable.ic_x,
@@ -156,6 +157,12 @@ internal object DownloadNotificationCoordinator {
             )
     }
 
+    private fun queuedText(context: Context, entry: Entry): String =
+        context.getString(
+            if (entry.awaitingNetwork) CoreR.string.download_awaiting_network
+            else CoreR.string.download_queued
+        )
+
     private fun applyAggregate(
         builder: NotificationCompat.Builder,
         context: Context,
@@ -231,7 +238,7 @@ internal object DownloadNotificationCoordinator {
             .forEach { entry ->
                 val status =
                     when {
-                        entry.queued -> context.getString(CoreR.string.download_queued)
+                        entry.queued -> queuedText(context, entry)
                         entry.verifying ->
                             context.getString(
                                 CoreR.string.download_verifying_status,

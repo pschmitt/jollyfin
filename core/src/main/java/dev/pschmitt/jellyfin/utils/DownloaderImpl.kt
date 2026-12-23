@@ -269,6 +269,7 @@ class DownloaderImpl(
     override suspend fun forceDownloadGroup(downloadIds: List<Long>) {
         if (downloadIds.isEmpty()) return
         val sourceIds = downloadIds.mapNotNull { database.getSourceByDownloadId(it)?.id }
+        if (sourceIds.count { downloadQueueRepository.startOnAnyNetwork(it) } > 0) return
         DownloadSlotLimiter.prioritize(sourceIds)
         // The rest just got moved to the front of the queue and will be picked up next as slots
         // free naturally; only the first one is force-started immediately.
@@ -277,6 +278,7 @@ class DownloaderImpl(
 
     private suspend fun forceStart(downloadId: Long) {
         val sourceDto = database.getSourceByDownloadId(downloadId) ?: return
+        if (downloadQueueRepository.startOnAnyNetwork(sourceDto.id)) return
         val promoted = DownloadSlotLimiter.forcePromote(sourceDto.id)
         if (promoted) {
             DownloadNotificationCoordinator.runningDownloadIds()
@@ -463,7 +465,7 @@ class DownloaderImpl(
             )
         } catch (e: Exception) {
             Timber.w(e, "Could not start VideoDownloadService right now")
-            ResumeDownloadsJobService.schedule(context)
+            ResumeDownloadsJobService.schedule(context, appPreferences)
         }
     }
 
