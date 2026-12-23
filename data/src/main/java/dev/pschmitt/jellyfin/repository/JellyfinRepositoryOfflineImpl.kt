@@ -287,7 +287,7 @@ class JellyfinRepositoryOfflineImpl(
                     database.setLastPlayedDate(jellyfinApi.userId!!, itemId, null)
                 }
             }
-            database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
         }
     }
 
@@ -298,21 +298,21 @@ class JellyfinRepositoryOfflineImpl(
     ) {
         withContext(Dispatchers.IO) {
             database.setPlaybackPositionTicks(itemId, jellyfinApi.userId!!, positionTicks)
-            database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
         }
     }
 
     override suspend fun markAsFavorite(itemId: UUID) {
         withContext(Dispatchers.IO) {
             database.setFavorite(jellyfinApi.userId!!, itemId, true)
-            database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
         }
     }
 
     override suspend fun unmarkAsFavorite(itemId: UUID) {
         withContext(Dispatchers.IO) {
             database.setFavorite(jellyfinApi.userId!!, itemId, false)
-            database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
         }
     }
 
@@ -321,7 +321,7 @@ class JellyfinRepositoryOfflineImpl(
             database.setPlayed(jellyfinApi.userId!!, itemId, true)
             database.setLastPlayedDate(jellyfinApi.userId!!, itemId, DateTime.now())
             database.setPlaybackPositionTicks(itemId, jellyfinApi.userId!!, 0)
-            database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
         }
     }
 
@@ -329,7 +329,7 @@ class JellyfinRepositoryOfflineImpl(
         withContext(Dispatchers.IO) {
             database.setPlayed(jellyfinApi.userId!!, itemId, false)
             database.setLastPlayedDate(jellyfinApi.userId!!, itemId, null)
-            database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+            database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
         }
     }
 

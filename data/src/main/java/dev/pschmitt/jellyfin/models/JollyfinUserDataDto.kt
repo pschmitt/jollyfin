@@ -17,6 +17,10 @@ data class JollyfinUserDataDto(
     // AutoDeleteWatchedWorker and the "marked for deletion" UI badge compute eligibility from the
     // local DB alone, without a network round trip per item.
     val lastPlayedDate: DateTime? = null,
+    // When this row was last changed without the server knowing (see toBeSynced) - SyncWorker
+    // compares it with the server's lastPlayedDate so an old change can't undo newer progress made
+    // on another device. Null for rows that became dirty before this field existed.
+    val changedAt: DateTime? = null,
 )
 
 fun JollyfinItem.toJollyfinUserDataDto(userId: UUID): JollyfinUserDataDto {

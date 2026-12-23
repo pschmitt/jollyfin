@@ -89,7 +89,7 @@ constructor(
                         ),
                 )
 
-                database.setUserDataToBeSynced(user.id, item.id, false)
+                database.clearUserDataToBeSynced(user.id, item.id, userData.changedAt)
             } catch (_: Exception) {}
         }
     }

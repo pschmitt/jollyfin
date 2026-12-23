@@ -21,6 +21,9 @@ data class JollyfinSourceDto(
     // it's the one resumed once battery saver turns back off - see
     // DownloaderImpl.pauseAllForBatterySaver/resumeBatterySaverPausedDownloads.
     @ColumnInfo(defaultValue = "0") val pausedByBatterySaver: Boolean = false,
+    // True while the user paused this download, so opening the app doesn't resume it - see
+    // DownloaderImpl.pauseDownload/reconcilePendingDownloads.
+    @ColumnInfo(defaultValue = "0") val pausedByUser: Boolean = false,
     // User-set "keep" pin - excludes this download from AutoDeleteWatchedWorker even once it's
     // watched and past the configured threshold. See JollyfinEpisode.isMarkedForAutoDeletion.
     @ColumnInfo(defaultValue = "0") val excludeFromAutoDelete: Boolean = false,

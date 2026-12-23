@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import dev.pschmitt.jellyfin.models.AutoDownloadExclusionDto
 import dev.pschmitt.jellyfin.models.AutoDownloadRuleDto
 import dev.pschmitt.jellyfin.models.JollyfinEpisodeDto
 import dev.pschmitt.jellyfin.models.JollyfinMediaStreamDto
@@ -28,6 +29,7 @@ import dev.pschmitt.jellyfin.models.ServerWithAddressesAndUsers
 import dev.pschmitt.jellyfin.models.ServerWithUsers
 import dev.pschmitt.jellyfin.models.User
 import java.util.UUID
+import kotlinx.coroutines.flow.Flow
 import org.jellyfin.sdk.model.DateTime
 
 @Dao
@@ -136,6 +138,9 @@ interface ServerDatabaseDao {
 
     @Query("UPDATE sources SET pausedByBatterySaver = :paused WHERE id = :id")
     fun setSourcePausedByBatterySaver(id: String, paused: Boolean)
+
+    @Query("UPDATE sources SET pausedByUser = :paused WHERE id = :id")
+    fun setSourcePausedByUser(id: String, paused: Boolean)
 
     @Query("UPDATE sources SET excludeFromAutoDelete = :excluded WHERE id = :id")
     fun setSourceExcludeFromAutoDelete(id: String, excluded: Boolean)
@@ -283,9 +288,19 @@ interface ServerDatabaseDao {
     fun getUserDataToBeSynced(userId: UUID, itemId: UUID): JollyfinUserDataDto?
 
     @Query(
-        "UPDATE userdata SET toBeSynced = :toBeSynced WHERE itemId = :itemId AND userId = :userId"
+        "UPDATE userdata SET toBeSynced = 1, changedAt = :changedAt WHERE itemId = :itemId AND userId = :userId"
     )
-    fun setUserDataToBeSynced(userId: UUID, itemId: UUID, toBeSynced: Boolean)
+    fun markUserDataToBeSynced(userId: UUID, itemId: UUID, changedAt: DateTime = DateTime.now())
+
+    // Only clears the change that was actually sent: one made meanwhile has a newer changedAt.
+    @Query(
+        "UPDATE userdata SET toBeSynced = 0 WHERE itemId = :itemId AND userId = :userId AND changedAt IS :changedAt"
+    )
+    fun clearUserDataToBeSynced(userId: UUID, itemId: UUID, changedAt: DateTime?)
+
+    // Emits the newest unsent change (epoch seconds), or null when the server has everything.
+    @Query("SELECT MAX(IFNULL(changedAt, 0)) FROM userdata WHERE toBeSynced = 1")
+    fun getLatestUnsyncedChangeFlow(): Flow<Long?>
 
     @Query("SELECT * FROM movies WHERE serverId = :serverId AND name LIKE '%' || :name || '%'")
     fun searchMovies(serverId: String, name: String): List<JollyfinMovieDto>
@@ -308,6 +323,21 @@ interface ServerDatabaseDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     fun insertAutoDownloadRule(rule: AutoDownloadRuleDto): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    fun insertAutoDownloadExclusion(exclusion: AutoDownloadExclusionDto)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM autoDownloadExclusions WHERE episodeId = :episodeId)")
+    fun isExcludedFromAutoDownload(episodeId: UUID): Boolean
+
+    @Query("DELETE FROM autoDownloadExclusions WHERE episodeId = :episodeId")
+    fun deleteAutoDownloadExclusion(episodeId: UUID)
+
+    @Query("DELETE FROM autoDownloadExclusions WHERE seriesId = :seriesId")
+    fun deleteAutoDownloadExclusionsForShow(seriesId: UUID)
+
+    @Query("DELETE FROM autoDownloadExclusions WHERE seasonId = :seasonId")
+    fun deleteAutoDownloadExclusionsForSeason(seasonId: UUID)
 
     @Update fun updateAutoDownloadRule(rule: AutoDownloadRuleDto)
 

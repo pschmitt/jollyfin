@@ -8,6 +8,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.AutoMigrationSpec
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import dev.pschmitt.jellyfin.models.AutoDownloadExclusionDto
 import dev.pschmitt.jellyfin.models.AutoDownloadRuleDto
 import dev.pschmitt.jellyfin.models.JollyfinEpisodeDto
 import dev.pschmitt.jellyfin.models.JollyfinMediaStreamDto
@@ -41,11 +42,12 @@ import dev.pschmitt.jellyfin.models.User
             JollyfinTrickplayInfoDto::class,
             JollyfinSegmentDto::class,
             AutoDownloadRuleDto::class,
+            AutoDownloadExclusionDto::class,
             PendingDownloadRequestDto::class,
             Profile::class,
             PvrServiceConfig::class,
         ],
-    version = 17,
+    version = 18,
     autoMigrations =
         [
             AutoMigration(from = 2, to = 3),
@@ -61,6 +63,7 @@ import dev.pschmitt.jellyfin.models.User
             AutoMigration(from = 13, to = 14),
             AutoMigration(from = 14, to = 15),
             AutoMigration(from = 15, to = 16),
+            AutoMigration(from = 17, to = 18),
         ],
 )
 @TypeConverters(Converters::class)

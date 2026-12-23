@@ -493,7 +493,7 @@ class JellyfinRepositoryImpl(
                     PlaybackStopInfo(itemId = itemId, positionTicks = positionTicks, failed = false)
                 )
             } catch (_: Exception) {
-                database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+                database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
             }
         }
     }
@@ -520,7 +520,7 @@ class JellyfinRepositoryImpl(
                     )
                 )
             } catch (_: Exception) {
-                database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+                database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
             }
         }
     }
@@ -531,7 +531,7 @@ class JellyfinRepositoryImpl(
             try {
                 jellyfinApi.userDataApi.markFavoriteItem(itemId = itemId)
             } catch (_: Exception) {
-                database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+                database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
             }
         }
     }
@@ -542,7 +542,7 @@ class JellyfinRepositoryImpl(
             try {
                 jellyfinApi.userDataApi.unmarkFavoriteItem(itemId = itemId)
             } catch (_: Exception) {
-                database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+                database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
             }
         }
     }
@@ -554,7 +554,7 @@ class JellyfinRepositoryImpl(
             try {
                 jellyfinApi.userDataApi.markPlayedItem(itemId = itemId)
             } catch (_: Exception) {
-                database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+                database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
             }
         }
     }
@@ -566,7 +566,7 @@ class JellyfinRepositoryImpl(
             try {
                 jellyfinApi.userDataApi.markUnplayedItem(itemId = itemId)
             } catch (_: Exception) {
-                database.setUserDataToBeSynced(jellyfinApi.userId!!, itemId, true)
+                database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
             }
         }
     }

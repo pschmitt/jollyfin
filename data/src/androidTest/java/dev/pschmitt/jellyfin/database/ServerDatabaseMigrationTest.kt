@@ -113,4 +113,29 @@ class ServerDatabaseMigrationTest {
         }
         db.close()
     }
+
+    @Test
+    fun migrate17To18_addsPauseAndChangeTimeWithoutLosingExistingRows() {
+        val v17 = helper.createDatabase(testDbName, 17)
+        v17.execSQL(
+            "INSERT INTO sources (id, itemId, name, type, path, downloadId) VALUES ('src', 'i', 'Source', 'LOCAL', '/p', 5)"
+        )
+        v17.execSQL(
+            "INSERT INTO userdata (userId, itemId, played, favorite, playbackPositionTicks, toBeSynced) VALUES ('u', 'i', 0, 1, 42, 1)"
+        )
+        v17.close()
+
+        val db = helper.runMigrationsAndValidate(testDbName, 18, true)
+
+        db.query("SELECT pausedByUser FROM sources WHERE id = 'src'").use {
+            assert(it.moveToFirst()) { "Pre-migration source row should survive the migration" }
+            assert(it.getInt(0) == 0) { "Old downloads should not count as paused by the user" }
+        }
+        db.query("SELECT playbackPositionTicks, changedAt FROM userdata WHERE itemId = 'i'").use {
+            assert(it.moveToFirst()) { "Pre-migration user data row should survive the migration" }
+            assert(it.getLong(0) == 42L) { "Position should be kept" }
+            assert(it.isNull(1)) { "changedAt should default to NULL for old rows" }
+        }
+        db.close()
+    }
 }
