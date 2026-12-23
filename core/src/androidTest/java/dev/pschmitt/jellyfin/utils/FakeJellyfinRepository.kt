@@ -17,6 +17,7 @@ import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.DisplayPreferencesDto
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.PublicSystemInfo
 import org.jellyfin.sdk.model.api.UserConfiguration
@@ -153,4 +154,17 @@ class FakeJellyfinRepository(
     override suspend fun getUserConfiguration(): UserConfiguration? = error("not used in test")
 
     override suspend fun getDownloads(): List<JollyfinItem> = error("not used in test")
+
+    override fun getAccessToken(): String? = error("not used in test")
+
+    override suspend fun getDisplayPreferences(
+        displayPreferencesId: String,
+        client: String,
+    ): DisplayPreferencesDto = error("not used in test")
+
+    override suspend fun updateDisplayPreferences(
+        displayPreferencesId: String,
+        client: String,
+        data: DisplayPreferencesDto,
+    ) = error("not used in test")
 }
