@@ -46,6 +46,7 @@ import dev.pschmitt.jellyfin.work.ForegroundDownloadResumer
 import dev.pschmitt.jellyfin.work.MpvCleanupWorker
 import dev.pschmitt.jellyfin.work.NewItemNotificationWorker
 import dev.pschmitt.jellyfin.work.PendingDownloadWorker
+import dev.pschmitt.jellyfin.work.PeriodicJob
 import dev.pschmitt.jellyfin.work.PreloadCalendarWorker
 import dev.pschmitt.jellyfin.work.QueueStatusScheduler
 import dev.pschmitt.jellyfin.work.RemoteConfigScheduler
@@ -73,6 +74,13 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
                     appPreferences.getValue(appPreferences.sendErrorReports),
                 )
             }
+        }
+
+    // Settings that change when a background job runs apply right away, not at the next app start.
+    // Held in a field: SharedPreferences only keeps a weak reference to its listeners.
+    private val schedulePreferenceListener =
+        android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            PeriodicJob.affectedBy(key, appPreferences).forEach(::schedule)
         }
 
     @Inject lateinit var pvrConfigResolver: PvrConfigResolver
@@ -166,13 +174,13 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
             CoroutineScope(SupervisorJob() + Dispatchers.IO),
         )
         scheduleMpvCleanup(workManager)
-        scheduleAutoDownload(workManager)
-        schedulePendingDownloads(workManager)
-        scheduleAutoDeleteWatched(workManager)
-        scheduleNewItemNotifications(workManager)
+        PeriodicJob.entries.forEach(::schedule)
+        checkDownloadsOnce(workManager)
+        appPreferences.sharedPreferences.registerOnSharedPreferenceChangeListener(
+            schedulePreferenceListener
+        )
         schedulePreloadCalendar(workManager)
         AutoBackupScheduler.schedule(applicationContext, appPreferences)
-        QueueStatusScheduler.schedule(applicationContext, appPreferences, pvrConfigResolver)
         RemoteConfigScheduler.schedule(applicationContext)
         RenameLegacyDownloadsWorker.schedule(applicationContext)
         localControlServer.startIfEnabled()
@@ -222,6 +230,18 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
             .build()
     }
 
+    private fun schedule(job: PeriodicJob) {
+        val workManager = WorkManager.getInstance(applicationContext)
+        when (job) {
+            PeriodicJob.AUTO_DOWNLOAD -> scheduleAutoDownload(workManager)
+            PeriodicJob.PENDING_DOWNLOADS -> schedulePendingDownloads(workManager)
+            PeriodicJob.AUTO_DELETE_WATCHED -> scheduleAutoDeleteWatched(workManager)
+            PeriodicJob.NEW_ITEM_NOTIFICATIONS -> scheduleNewItemNotifications(workManager)
+            PeriodicJob.QUEUE_STATUS ->
+                QueueStatusScheduler.schedule(applicationContext, appPreferences, pvrConfigResolver)
+        }
+    }
+
     private fun checkIntervalMinutes(): Long =
         appPreferences
             .getValue(appPreferences.autoDownloadCheckIntervalMinutes)
@@ -245,16 +265,30 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
             existingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.UPDATE,
             request = periodicRequest,
         )
+    }
 
-        // Also evaluate once at startup, standing in for "after library refresh/sync" - there is
-        // no dedicated library-refresh worker in this codebase to hook into.
-        val startupRequest =
-            OneTimeWorkRequestBuilder<AutoDownloadWorker>().setConstraints(constraints).build()
+    // Also evaluate once at startup, standing in for "after library refresh/sync" - there is no
+    // dedicated library-refresh worker in this codebase to hook into.
+    private fun checkDownloadsOnce(workManager: WorkManager) {
+        val constraints =
+            Constraints.Builder()
+                .setRequiredNetworkType(NetworkType.CONNECTED)
+                .setRequiresBatteryNotLow(true)
+                .build()
 
         workManager.enqueueUniqueWork(
             uniqueWorkName = "autoDownloadRulesStartup",
             existingWorkPolicy = ExistingWorkPolicy.REPLACE,
-            request = startupRequest,
+            request =
+                OneTimeWorkRequestBuilder<AutoDownloadWorker>().setConstraints(constraints).build(),
+        )
+        workManager.enqueueUniqueWork(
+            uniqueWorkName = "pendingDownloadRequestsStartup",
+            existingWorkPolicy = ExistingWorkPolicy.REPLACE,
+            request =
+                OneTimeWorkRequestBuilder<PendingDownloadWorker>()
+                    .setConstraints(constraints)
+                    .build(),
         )
     }
 
@@ -310,17 +344,6 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
             uniqueWorkName = "pendingDownloadRequests",
             existingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.UPDATE,
             request = periodicRequest,
-        )
-
-        // Also evaluate once at startup, standing in for "after library refresh/sync" - same
-        // rationale as scheduleAutoDownload's startup request.
-        val startupRequest =
-            OneTimeWorkRequestBuilder<PendingDownloadWorker>().setConstraints(constraints).build()
-
-        workManager.enqueueUniqueWork(
-            uniqueWorkName = "pendingDownloadRequestsStartup",
-            existingWorkPolicy = ExistingWorkPolicy.REPLACE,
-            request = startupRequest,
         )
     }
 
