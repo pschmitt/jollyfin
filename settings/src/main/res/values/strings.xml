@@ -83,7 +83,7 @@
     <string name="pref_player_gestures_seek_trickplay_summary">Display preview images on seek gesture</string>
     <string name="mpv_player">mpv player</string>
     <string name="download_mobile_data">Download using mobile data</string>
-    <string name="download_mobile_data_summary">Allow downloads to use mobile data instead of only Wi-Fi</string>
+    <string name="download_mobile_data_summary">Allow downloads to use mobile data and metered Wi-Fi, such as a hotspot</string>
     <string name="download_roaming">Download when roaming</string>
     <string name="download_roaming_summary">Allow downloads to use mobile data while roaming</string>
     <string name="download_pause_on_battery_saver">Pause on battery saver</string>

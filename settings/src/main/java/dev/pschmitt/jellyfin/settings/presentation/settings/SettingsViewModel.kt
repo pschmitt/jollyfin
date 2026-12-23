@@ -853,7 +853,6 @@ constructor(
                                                     descriptionStringRes =
                                                         R.string.download_mobile_data_summary,
                                                     iconDrawableId = R.drawable.ic_network,
-                                                    enabled = hasCellularConnectivity(),
                                                     supportedDeviceTypes = listOf(DeviceType.PHONE),
                                                     backendPreference =
                                                         appPreferences.downloadOverMobileData,
