@@ -2521,3 +2521,18 @@ Status: **done** (2026-11-01) - actionlint passes with only the existing `ubuntu
 warning ignored; `nixfmt --check`, `statix check`, and `just --list` pass. Build and Lint passed on
 temporary-branch commit `6ed1960d`. Main was updated through `7d46fdb9` with a final empty commit
 bearing `[skip ci]`; CI-watch confirmed that no workflows ran on that push.
+
+## JF-106: Sync and download fixes
+
+- [x] Mobile data/roaming settings apply to video downloads: they wait for an allowed network,
+      "start now" overrides once; dropped transfers are retried with backoff
+- [x] A download the user paused stays paused when the app is opened (database 18)
+- [x] Unsent playback progress goes out as soon as there is a network, is retried, and never
+      overwrites newer progress from another device (phone app; the TV app has no background jobs)
+- [x] Auto-download rules leave deleted episodes alone
+- [x] Failed remote commands stay queued; the registry is written only when needed
+- [x] Background check settings apply without a restart; Home refreshes on return
+- [ ] Verified on a device: leaving Wi-Fi during a download, database upgrade from 17
+- [ ] Decide which of the download/sync settings to merge or drop
+
+Status: in progress (2026-12-23).
