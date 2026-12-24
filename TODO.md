@@ -2536,3 +2536,18 @@ bearing `[skip ci]`; CI-watch confirmed that no workflows ran on that push.
 - [ ] Decide which of the download/sync settings to merge or drop
 
 Status: in progress (2026-12-23).
+
+## JF-107: Crash at every start after a restored Android backup
+
+- [x] Credentials that can't be decrypted (restored or damaged file) no longer crash the phone and
+      TV apps: only that file is reset, a dialog names the services whose API key is missing;
+      temporary Keystore errors never reset it
+- [x] Android backup and device transfer leave out the encrypted credentials, the database and
+      downloads; device-bound settings are dropped after a restore
+- [x] Instrumented tests for an undecryptable file; backup, reinstall and restore checked on
+      Android 11 and 14 emulators for both apps
+- [ ] Verified on a phone that is stuck in the crash
+- [ ] The password for automatic backups is stored in plain text in the settings, so it is part of
+      the Android backup
+
+Status: in progress (2026-12-24).
