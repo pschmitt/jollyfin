@@ -209,6 +209,7 @@ class BackupManager(
             // itself (see RemoteConfigRepositoryImpl.listOtherDevices), and the restored device
             // would never show up as a distinct entry to either side.
             if (key == appPreferences.thisDeviceId.backendName) continue
+            if (key == appPreferences.credentialsLost.backendName) continue
             result[key] =
                 when (value) {
                     is Boolean -> PrefValue.BoolValue(value)
@@ -259,6 +260,7 @@ class BackupManager(
             // this key: never let an *older* backup reintroduce the device-identity collision on
             // restore either.
             if (key == appPreferences.thisDeviceId.backendName) continue
+            if (key == appPreferences.credentialsLost.backendName) continue
             when (value) {
                 is PrefValue.BoolValue -> editor.putBoolean(key, value.value)
                 is PrefValue.IntValue -> editor.putInt(key, value.value)

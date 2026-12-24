@@ -23,6 +23,7 @@ import dev.pschmitt.jellyfin.models.JollyfinEpisode
 import dev.pschmitt.jellyfin.models.JollyfinMovie
 import dev.pschmitt.jellyfin.models.JollyfinSeason
 import dev.pschmitt.jellyfin.models.JollyfinShow
+import dev.pschmitt.jellyfin.presentation.settings.profiles.LostCredentialsDialog
 import dev.pschmitt.jellyfin.presentation.theme.JollyfinTheme
 import dev.pschmitt.jellyfin.presentation.utils.LocalOfflineMode
 import dev.pschmitt.jellyfin.viewmodels.DeepLinkViewModel
@@ -75,6 +76,16 @@ class MainActivity : AppCompatActivity() {
                             hasServers = state.hasServers,
                             hasCurrentServer = state.hasCurrentServer,
                             hasCurrentUser = state.hasCurrentUser,
+                        )
+                    }
+                    state.lostCredentials?.let {
+                        LostCredentialsDialog(
+                            lost = it,
+                            onOpenProfiles = {
+                                viewModel.onLostCredentialsSeen()
+                                navController.navigate(ProfilesRoute)
+                            },
+                            onDismiss = viewModel::onLostCredentialsSeen,
                         )
                     }
                     LaunchedEffect(deepLinkTarget) {

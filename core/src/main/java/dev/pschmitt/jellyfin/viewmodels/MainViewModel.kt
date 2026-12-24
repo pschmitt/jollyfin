@@ -3,20 +3,26 @@ package dev.pschmitt.jellyfin.viewmodels
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.pschmitt.jellyfin.api.pvr.PvrService
 import dev.pschmitt.jellyfin.database.ServerDatabaseDao
 import dev.pschmitt.jellyfin.models.Server
 import dev.pschmitt.jellyfin.models.User
+import dev.pschmitt.jellyfin.pvr.PvrConfigResolver
 import dev.pschmitt.jellyfin.settings.domain.AppPreferences
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @HiltViewModel
 class MainViewModel
 @Inject
-constructor(private val appPreferences: AppPreferences, private val database: ServerDatabaseDao) :
-    ViewModel() {
+constructor(
+    private val appPreferences: AppPreferences,
+    private val database: ServerDatabaseDao,
+    private val pvrConfigResolver: PvrConfigResolver,
+) : ViewModel() {
     private val _state = MutableStateFlow(MainState())
     val state = _state.asStateFlow()
 
@@ -44,9 +50,35 @@ constructor(private val appPreferences: AppPreferences, private val database: Se
                     hasCurrentServer = checkHasCurrentServer(),
                     hasCurrentUser = checkHasCurrentUser(),
                     isOfflineMode = checkIsOfflineMode(),
+                    lostCredentials = checkLostCredentials(),
                 )
             _state.emit(mainState)
         }
+    }
+
+    fun onLostCredentialsSeen() {
+        appPreferences.setValue(appPreferences.credentialsLost, false)
+        _state.update { it.copy(lostCredentials = null) }
+    }
+
+    private fun checkLostCredentials(): LostCredentials? {
+        if (!appPreferences.getValue(appPreferences.credentialsLost)) return null
+        val services =
+            PvrService.entries.filter { service ->
+                database.getAllProfiles().any { profile ->
+                    val config = pvrConfigResolver.resolveConfigForProfile(profile.id, service)
+                    config != null &&
+                        config.enabled &&
+                        !config.baseUrl.isNullOrBlank() &&
+                        config.apiKey.isNullOrBlank()
+                }
+            }
+        val cliToken = appPreferences.getValue(appPreferences.localControlEnabled)
+        if (services.isEmpty() && !cliToken) {
+            appPreferences.setValue(appPreferences.credentialsLost, false)
+            return null
+        }
+        return LostCredentials(services, cliToken)
     }
 
     fun loadServerAndUser() {
@@ -93,4 +125,8 @@ data class MainState(
     val hasCurrentServer: Boolean = false,
     val hasCurrentUser: Boolean = false,
     val isOfflineMode: Boolean = false,
+    val lostCredentials: LostCredentials? = null,
 )
+
+/** What the user has to set up again after saved credentials could not be read. */
+data class LostCredentials(val services: List<PvrService>, val cliToken: Boolean)

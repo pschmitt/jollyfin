@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
+import dev.pschmitt.jellyfin.presentation.profiles.LostCredentialsDialog
 import dev.pschmitt.jellyfin.presentation.theme.JollyfinTheme
 import dev.pschmitt.jellyfin.viewmodels.MainViewModel
 
@@ -30,6 +31,16 @@ class MainActivity : ComponentActivity() {
                         hasCurrentServer = state.hasCurrentServer,
                         hasCurrentUser = state.hasCurrentUser,
                     )
+                    state.lostCredentials?.let {
+                        LostCredentialsDialog(
+                            lost = it,
+                            onOpenProfiles = {
+                                viewModel.onLostCredentialsSeen()
+                                navController.navigate(ProfilesRoute)
+                            },
+                            onDismiss = viewModel::onLostCredentialsSeen,
+                        )
+                    }
                 }
             }
         }

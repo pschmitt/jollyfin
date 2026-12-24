@@ -1,5 +1,6 @@
 package dev.pschmitt.jellyfin.security
 
+import dev.pschmitt.jellyfin.settings.domain.AppPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -12,7 +13,8 @@ class SecureCredentialStoreTest {
 
     @Before
     fun setUp() {
-        store = SecureCredentialStore(FakeSharedPreferences())
+        store =
+            SecureCredentialStore(FakeSharedPreferences(), AppPreferences(FakeSharedPreferences()))
     }
 
     @Test

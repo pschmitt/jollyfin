@@ -229,6 +229,10 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
     // turned on.
     val localControlEnabled = Preference("pref_local_control_enabled", false)
 
+    // Set when saved credentials (see SecureCredentialStore) could not be decrypted and were
+    // dropped, until the user was told which ones to enter again.
+    val credentialsLost = Preference("pref_credentials_lost", false)
+
     inline fun <reified T> getValue(preference: Preference<T>): T {
         return try {
             @Suppress("UNCHECKED_CAST")

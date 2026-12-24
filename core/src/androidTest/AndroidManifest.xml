@@ -3,5 +3,8 @@
 
     <!-- Test-only: LargeFileHttpServer serves plain http://127.0.0.1 to avoid needing TLS certs
          for a throwaway loopback server. Does not affect the shipped app's manifest. -->
-    <application android:usesCleartextTraffic="true" />
+    <application android:usesCleartextTraffic="true">
+        <!-- As in the apps: Sentry would refuse to start without a DSN and crash the tests. -->
+        <meta-data android:name="io.sentry.auto-init" android:value="false" />
+    </application>
 </manifest>

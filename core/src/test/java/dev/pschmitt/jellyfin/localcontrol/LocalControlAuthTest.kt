@@ -2,6 +2,7 @@ package dev.pschmitt.jellyfin.localcontrol
 
 import dev.pschmitt.jellyfin.security.FakeSharedPreferences
 import dev.pschmitt.jellyfin.security.SecureCredentialStore
+import dev.pschmitt.jellyfin.settings.domain.AppPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -14,7 +15,13 @@ class LocalControlAuthTest {
 
     @Before
     fun setUp() {
-        auth = LocalControlAuth(SecureCredentialStore(FakeSharedPreferences()))
+        auth =
+            LocalControlAuth(
+                SecureCredentialStore(
+                    FakeSharedPreferences(),
+                    AppPreferences(FakeSharedPreferences()),
+                )
+            )
     }
 
     @Test

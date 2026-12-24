@@ -589,4 +589,9 @@
     <string name="queue_status_detail_size">%1$s of %2$s</string>
     <string name="queue_status_detail_eta">ETA %1$s</string>
     <string name="queue_status_detail_speed">%1$s</string>
+    <string name="lost_credentials_title">Enter your API keys again</string>
+    <string name="lost_credentials_text">Jollyfin could not read the keys saved on this device. This happens after moving to a new phone or restoring a backup. Your servers and settings are still here.</string>
+    <string name="lost_credentials_services">Missing: %1$s</string>
+    <string name="lost_credentials_cli">The token for local CLI access is gone too. Copy the new one from Settings.</string>
+    <string name="lost_credentials_open">Open profiles</string>
 </resources>

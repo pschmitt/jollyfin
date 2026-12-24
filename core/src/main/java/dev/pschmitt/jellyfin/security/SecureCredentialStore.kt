@@ -1,8 +1,11 @@
 package dev.pschmitt.jellyfin.security
 
 import android.content.SharedPreferences
+import dev.pschmitt.jellyfin.settings.domain.AppPreferences
+import java.security.GeneralSecurityException
 import javax.inject.Inject
 import javax.inject.Qualifier
+import timber.log.Timber
 
 /**
  * Qualifies the [SharedPreferences] instance backed by Jetpack Security's
@@ -19,8 +22,24 @@ import javax.inject.Qualifier
  */
 class SecureCredentialStore
 @Inject
-constructor(@EncryptedPrefs private val prefs: SharedPreferences) {
-    fun getString(key: String): String? = prefs.getString(key, null)
+constructor(
+    @EncryptedPrefs private val prefs: SharedPreferences,
+    private val appPreferences: AppPreferences,
+) {
+    /**
+     * A single value that can't be decrypted counts as missing and is removed: the key for the
+     * values was read when the store was opened, so trying again would not help.
+     */
+    fun getString(key: String): String? =
+        try {
+            prefs.getString(key, null)
+        } catch (e: SecurityException) {
+            if (e.cause !is GeneralSecurityException) throw e
+            Timber.e(e, "Dropping a saved credential that can't be decrypted")
+            remove(key)
+            appPreferences.setValue(appPreferences.credentialsLost, true)
+            null
+        }
 
     fun putString(key: String, value: String?) {
         prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
