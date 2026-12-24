@@ -90,7 +90,7 @@ class ServerDatabaseMigrationTest {
         )
         v16.close()
 
-        val db = helper.runMigrationsAndValidate(testDbName, 17, true)
+        val db = helper.runMigrationsAndValidate(testDbName, 17, true, MIGRATION_16_17)
 
         val tableCursor =
             db.query(
