@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.pschmitt.jellyfin.TabBarItem
 import dev.pschmitt.jellyfin.core.R as CoreR
 import dev.pschmitt.jellyfin.models.CollectionType
 import dev.pschmitt.jellyfin.models.JollyfinEpisode
@@ -64,9 +65,7 @@ constructor(
     val state = _state.asStateFlow()
 
     /** Resolves persisted keys against the currently available tabs in NavigationRoot. */
-    fun resolveVisibleItems(
-        items: List<dev.pschmitt.jellyfin.TabBarItem>
-    ): List<dev.pschmitt.jellyfin.TabBarItem> {
+    fun resolveVisibleItems(items: List<TabBarItem>): List<TabBarItem> {
         val natural = items.map { it.key }
         val keys =
             resolveNavigationBarOrder(
@@ -79,6 +78,18 @@ constructor(
             )
         val byKey = items.associateBy { it.key }
         return keys.mapNotNull(byKey::get)
+    }
+
+    /**
+     * The browse tabs among [items] that aren't on the bar, to be linked from Home - except those
+     * the user hid on purpose.
+     */
+    fun browseLinks(items: List<TabBarItem>): List<TabBarItem> {
+        val visible = resolveVisibleItems(items).map { it.key }.toSet()
+        val hidden = currentHidden()
+        return items.filter {
+            NavigationBarItemKeys.isBrowseTab(it.key) && it.key !in visible && it.key !in hidden
+        }
     }
 
     fun pinnedItems(): List<NavigationBarPinnedItem> =
@@ -107,8 +118,15 @@ constructor(
             add(
                 NavigationBarRow(
                     NavigationBarItemKeys.HOME,
-                    CoreR.string.title_home,
+                    CoreR.string.nav_watch,
                     icon = CoreR.drawable.ic_home,
+                )
+            )
+            add(
+                NavigationBarRow(
+                    NavigationBarItemKeys.FIND,
+                    CoreR.string.nav_find,
+                    icon = CoreR.drawable.ic_search,
                 )
             )
             if (
@@ -138,7 +156,7 @@ constructor(
             add(
                 NavigationBarRow(
                     NavigationBarItemKeys.DOWNLOADS,
-                    CoreR.string.title_download,
+                    CoreR.string.nav_on_this_device,
                     icon = CoreR.drawable.ic_download,
                 )
             )
@@ -391,7 +409,15 @@ constructor(
     }
 
     private fun effectiveHidden(natural: Collection<String>): Set<String> =
-        effectiveNavigationBarHidden(natural, currentHidden(), optedIn())
+        effectiveNavigationBarHidden(
+            natural = natural,
+            hidden = currentHidden(),
+            optedIn = optedIn(),
+            arranged =
+                navigationBarOrderFromString(
+                    appPreferences.getValue(appPreferences.navigationBarOrder)
+                ),
+        )
 
     private fun recomputeRows() {
         val natural = cachedRows.keys.toList()

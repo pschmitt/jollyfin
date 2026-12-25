@@ -48,7 +48,7 @@ fun HomeView(
                 Text(
                     text = stringResource(FilmR.string.latest_library, view.view.name),
                     modifier = titleModifier,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                 )
             }
             IconButton(

@@ -5,8 +5,12 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
@@ -15,7 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,6 +55,8 @@ import dev.pschmitt.jellyfin.presentation.film.CalendarScreen
 import dev.pschmitt.jellyfin.presentation.film.CollectionScreen
 import dev.pschmitt.jellyfin.presentation.film.DownloadsScreen
 import dev.pschmitt.jellyfin.presentation.film.EpisodeScreen
+import dev.pschmitt.jellyfin.presentation.film.FindScreen
+import dev.pschmitt.jellyfin.presentation.film.HomeLink
 import dev.pschmitt.jellyfin.presentation.film.HomeScreen
 import dev.pschmitt.jellyfin.presentation.film.LibraryScreen
 import dev.pschmitt.jellyfin.presentation.film.MediaItemsKind
@@ -104,6 +114,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object FavoritesRoute
 
 @Serializable data object NextUpRoute
+
+@Serializable data object FindRoute
 
 @Serializable data object DownloadsRoute
 
@@ -261,9 +273,16 @@ private fun webUiTab(service: PvrService) =
 val homeTab =
     TabBarItem(
         key = NavigationBarItemKeys.HOME,
-        title = CoreR.string.title_home,
+        title = CoreR.string.nav_watch,
         icon = CoreR.drawable.ic_home,
         route = HomeRoute,
+    )
+val findTab =
+    TabBarItem(
+        key = NavigationBarItemKeys.FIND,
+        title = CoreR.string.nav_find,
+        icon = CoreR.drawable.ic_search,
+        route = FindRoute,
     )
 val mediaTab =
     TabBarItem(
@@ -275,7 +294,7 @@ val mediaTab =
 val downloadsTab =
     TabBarItem(
         key = NavigationBarItemKeys.DOWNLOADS,
-        title = CoreR.string.title_download,
+        title = CoreR.string.nav_on_this_device,
         icon = CoreR.drawable.ic_download,
         route = DownloadsRoute,
     )
@@ -381,7 +400,7 @@ fun NavigationRoot(
     val naturalNavigationItems =
         when (isOfflineMode) {
             false ->
-                listOf(homeTab) +
+                listOf(homeTab, findTab) +
                     (if (mergedLibraries.isNotEmpty()) listOf(mediaTab) else emptyList()) +
                     standaloneLibraries.map(::libraryTab) +
                     listOf(downloadsTab) +
@@ -391,9 +410,23 @@ fun NavigationRoot(
                     pinnedItemsVersion.let {
                         navigationSettingsViewModel.pinnedItems().mapNotNull(::pinnedTab)
                     }
-            true -> listOf(homeTab, downloadsTab, settingsTab)
+            true -> listOf(homeTab, findTab, downloadsTab, settingsTab)
         }
     val navigationItems = navigationSettingsViewModel.resolveVisibleItems(naturalNavigationItems)
+
+    // The pages that used to be tabs for everyone and aren't on the bar are linked from Home.
+    val homeLinks =
+        navigationSettingsViewModel.browseLinks(naturalNavigationItems).map { item ->
+            HomeLink(
+                title = item.resolvedTitle(),
+                icon = item.icon,
+                onClick = {
+                    // Not a tab here, so it gets a back button like any other page.
+                    val route = (item.route as? LibraryRoute)?.copy(isTab = false) ?: item.route
+                    navController.safeNavigate(route)
+                },
+            )
+        }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
 
@@ -475,6 +508,23 @@ fun NavigationRoot(
             }
         }
 
+    // White on aubergine without a pill behind the icon; the heavier label marks the current tab.
+    val itemColors =
+        NavigationSuiteDefaults.itemColors(
+            navigationBarItemColors =
+                NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = Color.Transparent,
+                ),
+            navigationRailItemColors =
+                NavigationRailItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.onSurface,
+                    selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                    indicatorColor = Color.Transparent,
+                ),
+        )
+
     NavigationSuiteScaffold(
         navigationSuiteItems = {
             navigationItems.forEach { item ->
@@ -520,7 +570,18 @@ fun NavigationRoot(
                         )
                     },
                     enabled = item.enabled,
-                    label = { Text(text = item.resolvedTitle()) },
+                    label = {
+                        Text(
+                            text = item.resolvedTitle(),
+                            fontSize = if (navigationItems.size <= 3) 14.sp else 12.sp,
+                            fontWeight =
+                                if (item.isSelected()) FontWeight.ExtraBold
+                                else FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    colors = itemColors,
                 )
             }
         },
@@ -636,7 +697,25 @@ fun NavigationRoot(
                             )
                         )
                     },
-                    onDownloadsClick = { navController.safeNavigate(DownloadsRoute) },
+                    onDownloadsClick = { navigateToTab(navController, DownloadsRoute) },
+                    onFindClick = { navigateToTab(navController, FindRoute) },
+                    links = homeLinks,
+                )
+            }
+            composable<FindRoute> {
+                FindScreen(
+                    onItemClick = { item -> navigateToItem(navController, item) },
+                    onPersonClick = { person ->
+                        navController.safeNavigate(PersonRoute(person.id.toString()))
+                    },
+                    onSeerrItemClick = { item ->
+                        navController.safeNavigate(
+                            SeerrMediaRoute(
+                                tmdbId = item.tmdbId,
+                                mediaType = item.mediaType.name,
+                            )
+                        )
+                    },
                 )
             }
             composable<FavoritesRoute> {
@@ -682,7 +761,6 @@ fun NavigationRoot(
                     onOpenInWebUi = { service, target ->
                         navigateToWebUi(navController, service, target)
                     },
-                    onMoviesClick = { navController.safeNavigate(MediaRoute) },
                     onSettingsClick = {
                         navController.safeNavigate(
                             SettingsRoute(
@@ -694,11 +772,7 @@ fun NavigationRoot(
                             )
                         )
                     },
-                    onGoToHomeClick = {
-                        // Home is the graph's start destination, so it's always on the bottom of
-                        // the back stack - pop back to it, same as tapping the Home tab.
-                        navController.popBackStack(route = HomeRoute, inclusive = false)
-                    },
+                    onFindClick = { navigateToTab(navController, FindRoute) },
                 )
             }
             composable<PvrWebUiRoute> { backStackEntry ->
@@ -718,6 +792,14 @@ fun NavigationRoot(
             }
             composable<CalendarRoute> {
                 CalendarScreen(
+                    onBackClick =
+                        {
+                                navController.safePopBackStack()
+                                Unit
+                            }
+                            .takeIf {
+                                navigationItems.none { it.key == NavigationBarItemKeys.CALENDAR }
+                            },
                     onSeasonClick = { seasonId ->
                         navController.safeNavigate(SeasonRoute(seasonId = seasonId.toString()))
                     },
@@ -750,7 +832,7 @@ fun NavigationRoot(
                     libraryId = null,
                     libraryName = stringResource(CoreR.string.title_media_tab),
                     libraryType = CollectionType.Mixed,
-                    showBackButton = false,
+                    showBackButton = navigationItems.none { it.key == NavigationBarItemKeys.MEDIA },
                     onItemClick = { item ->
                         navigateToItem(navController = navController, item = item)
                     },
@@ -1059,6 +1141,14 @@ fun NavigationRoot(
 
 private fun navigateHome(navController: NavHostController) {
     navController.safeNavigate(HomeRoute) {
+        popUpTo(navController.graph.startDestinationId)
+        launchSingleTop = true
+    }
+}
+
+/** Same as tapping the tab: Home stays underneath, and there is only one of it. */
+private fun navigateToTab(navController: NavHostController, route: Any) {
+    navController.safeNavigate(route) {
         popUpTo(navController.graph.startDestinationId)
         launchSingleTop = true
     }

@@ -71,6 +71,7 @@ fun CalendarScreen(
     onMovieClick: (UUID) -> Unit = {},
     onSeerrClick: (CalendarEntry) -> Unit = {},
     onSettingsClick: () -> Unit = {},
+    onBackClick: (() -> Unit)? = null,
     viewModel: CalendarViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -100,6 +101,7 @@ fun CalendarScreen(
         },
         onRefresh = viewModel::refresh,
         onSettingsClick = onSettingsClick,
+        onBackClick = onBackClick,
     )
 }
 
@@ -110,6 +112,7 @@ private fun CalendarScreenLayout(
     onEntryClick: (CalendarEntry) -> Unit = {},
     onRefresh: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
+    onBackClick: (() -> Unit)? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -126,6 +129,16 @@ private fun CalendarScreenLayout(
                         iconRes = CoreR.drawable.ic_calendar,
                         iconTint = HeaderIconColors.Calendar,
                     )
+                },
+                navigationIcon = {
+                    if (onBackClick != null) {
+                        IconButton(onClick = onBackClick) {
+                            Icon(
+                                painter = painterResource(CoreR.drawable.ic_arrow_left),
+                                contentDescription = stringResource(CoreR.string.action_back),
+                            )
+                        }
+                    }
                 },
                 actions = {
                     IconButton(onClick = onSettingsClick) {

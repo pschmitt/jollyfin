@@ -59,7 +59,7 @@ fun HomeDiscoverSection(
                 Text(
                     text = stringResource(section.titleRes),
                     modifier = titleModifier,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                 )
             }
         }

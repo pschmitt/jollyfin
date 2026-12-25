@@ -86,7 +86,7 @@ fun HomeCarousel(
                 Text(
                     text = stringResource(FilmR.string.home_section_suggestions),
                     modifier = titleModifier,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                 )
             }
         }

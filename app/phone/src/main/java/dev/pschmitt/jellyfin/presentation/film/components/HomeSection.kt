@@ -41,7 +41,7 @@ fun HomeSection(
                 Text(
                     text = section.name.asString(),
                     modifier = titleModifier,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleLarge,
                 )
             }
         }

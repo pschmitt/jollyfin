@@ -2,6 +2,7 @@ package dev.pschmitt.jellyfin.presentation.film
 
 import android.app.DownloadManager
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -35,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -71,6 +73,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -92,28 +96,36 @@ import dev.pschmitt.jellyfin.film.presentation.downloads.DownloadsState
 import dev.pschmitt.jellyfin.film.presentation.downloads.DownloadsViewModel
 import dev.pschmitt.jellyfin.film.presentation.downloads.PvrQueueGroup
 import dev.pschmitt.jellyfin.film.presentation.downloads.PvrQueueUiItem
+import dev.pschmitt.jellyfin.models.JollyfinEpisode
 import dev.pschmitt.jellyfin.models.JollyfinItem
 import dev.pschmitt.jellyfin.models.JollyfinSource
 import dev.pschmitt.jellyfin.models.JollyfinSourceType
-import dev.pschmitt.jellyfin.models.PvrServiceDiskSpace
 import dev.pschmitt.jellyfin.models.PvrSource
 import dev.pschmitt.jellyfin.models.QueueItemStatus
+import dev.pschmitt.jellyfin.models.autoDeletionDue
 import dev.pschmitt.jellyfin.models.isDownloadBroken
 import dev.pschmitt.jellyfin.models.isDownloaded
-import dev.pschmitt.jellyfin.models.isMarkedForAutoDeletion
-import dev.pschmitt.jellyfin.presentation.components.TopBarTitle
+import dev.pschmitt.jellyfin.presentation.film.components.ButtonContent
 import dev.pschmitt.jellyfin.presentation.film.components.ClearDownloadsDialog
 import dev.pschmitt.jellyfin.presentation.film.components.Direction
 import dev.pschmitt.jellyfin.presentation.film.components.ItemPoster
 import dev.pschmitt.jellyfin.presentation.film.components.ManualImportSheet
 import dev.pschmitt.jellyfin.presentation.film.components.OpenInWebUiMenuItems
+import dev.pschmitt.jellyfin.presentation.film.components.PlayIconButton
 import dev.pschmitt.jellyfin.presentation.film.components.PvrErrorBanner
 import dev.pschmitt.jellyfin.presentation.film.components.PvrQueueLoadingPlaceholder
 import dev.pschmitt.jellyfin.presentation.film.components.SectionServiceIcons
+import dev.pschmitt.jellyfin.presentation.film.components.ShowMoreButton
 import dev.pschmitt.jellyfin.presentation.film.components.ToggleOptionRow
-import dev.pschmitt.jellyfin.presentation.theme.HeaderIconColors
+import dev.pschmitt.jellyfin.presentation.film.components.WideImage
+import dev.pschmitt.jellyfin.presentation.film.components.durationText
+import dev.pschmitt.jellyfin.presentation.film.components.episodeText
+import dev.pschmitt.jellyfin.presentation.film.components.watchTitle
 import dev.pschmitt.jellyfin.presentation.theme.JollyfinTheme
 import dev.pschmitt.jellyfin.presentation.theme.spacings
+import dev.pschmitt.jellyfin.presentation.utils.LocalOfflineMode
+import dev.pschmitt.jellyfin.presentation.utils.playItem
+import dev.pschmitt.jellyfin.presentation.utils.rememberHasConnection
 import dev.pschmitt.jellyfin.pvr.PvrWebUiTarget
 import dev.pschmitt.jellyfin.utils.DeleteProgress
 import dev.pschmitt.jellyfin.utils.DeviceStorageStats
@@ -124,6 +136,11 @@ import dev.pschmitt.jellyfin.utils.formatBinaryFileSize
 import dev.pschmitt.jellyfin.utils.formatBinaryUsagePair
 import dev.pschmitt.jellyfin.utils.formatDownloadSpeed
 import dev.pschmitt.jellyfin.utils.formatEta
+import dev.pschmitt.jellyfin.utils.isStarted
+import dev.pschmitt.jellyfin.utils.minutesLeft
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -134,14 +151,14 @@ fun DownloadsScreen(
     onItemClick: (item: JollyfinItem) -> Unit,
     onSettingsClick: () -> Unit,
     onShowClick: (UUID) -> Unit = {},
-    onMoviesClick: () -> Unit = {},
-    onGoToHomeClick: () -> Unit = {},
+    onFindClick: () -> Unit = {},
     onPvrItemClick: (PvrQueueUiItem, PvrSource) -> Unit = { _, _ -> },
     onOpenInWebUi: (PvrService, PvrWebUiTarget) -> Unit = { _, _ -> },
     viewModel: DownloadsViewModel = hiltViewModel(),
 ) {
     val androidContext = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val hasConnection by rememberHasConnection()
     val manualImportState by viewModel.manualImport.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(true) { viewModel.startObserving() }
@@ -216,6 +233,7 @@ fun DownloadsScreen(
 
     DownloadsScreenLayout(
         state = state,
+        hasConnection = hasConnection,
         onSettingsClick = onSettingsClick,
         onTrashClick = {
             when {
@@ -242,8 +260,9 @@ fun DownloadsScreen(
         onPauseAllClick = viewModel::pauseAll,
         onResumeAllClick = viewModel::resumeAll,
         onShowClick = onShowClick,
-        onMoviesClick = onMoviesClick,
-        onGoToHomeClick = onGoToHomeClick,
+        onFindClick = onFindClick,
+        onPlayClick = androidContext::playItem,
+        onKeepClick = viewModel::keep,
         onForceGroup = viewModel::forceGroup,
         onPvrRemoveRequest = { item, source -> pendingPvrRemove = item to source },
         onPvrItemClick = onPvrItemClick,
@@ -388,6 +407,9 @@ fun DownloadsScreen(
     }
 }
 
+private val SIDE_PADDING = 20.dp
+private const val ON_THE_WAY_COUNT = 5
+
 private data class PendingDownloadDelete(
     val id: UUID,
     val title: String,
@@ -397,8 +419,9 @@ private data class PendingDownloadDelete(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DownloadsScreenLayout(
+internal fun DownloadsScreenLayout(
     state: DownloadsState,
+    hasConnection: Boolean = true,
     onSettingsClick: () -> Unit = {},
     onTrashClick: () -> Unit = {},
     onMigrateClick: () -> Unit = {},
@@ -414,8 +437,9 @@ private fun DownloadsScreenLayout(
     onPauseAllClick: () -> Unit = {},
     onResumeAllClick: () -> Unit = {},
     onShowClick: (UUID) -> Unit = {},
-    onMoviesClick: () -> Unit = {},
-    onGoToHomeClick: () -> Unit = {},
+    onFindClick: () -> Unit = {},
+    onPlayClick: (JollyfinItem) -> Unit = {},
+    onKeepClick: (JollyfinItem) -> Unit = {},
     onForceGroup: (List<UUID>) -> Unit = {},
     onPvrRemoveRequest: (PvrQueueUiItem, PvrSource) -> Unit = { _, _ -> },
     onPvrItemClick: (PvrQueueUiItem, PvrSource) -> Unit = { _, _ -> },
@@ -480,7 +504,9 @@ private fun DownloadsScreenLayout(
                 }
         }
 
-    var moviesCollapsed by remember { mutableStateOf(false) }
+    val content =
+        remember(state.movies, state.showGroups, state.downloadProgress) { state.toContent() }
+    var showAllOnTheWay by remember { mutableStateOf(false) }
     // Shows start collapsed (the header already says how many episodes/how much space) - a long
     // list of episodes for every downloaded show buried everything below it. Tracking the
     // *expanded* ones means newly appearing shows are collapsed too.
@@ -496,6 +522,40 @@ private fun DownloadsScreenLayout(
     var moveProgressDismissed by remember { mutableStateOf(false) }
     LaunchedEffect(state.moveProgress == null) {
         if (state.moveProgress == null) moveProgressDismissed = false
+    }
+
+    // The same row in every list. [title] replaces the item's own where a header above it already
+    // names the series.
+    val row: @Composable (JollyfinItem, String?) -> Unit = { item, title ->
+        val fullTitle = title ?: listOfNotNull(item.watchTitle, episodeText(item)).joinToString(" ")
+        val source = item.sources.firstOrNull { it.type == JollyfinSourceType.LOCAL }
+        DownloadRow(
+            item = item,
+            title = title ?: item.watchTitle,
+            subtitle = if (title == null) episodeText(item) else null,
+            checked = item.id in state.selectedIds,
+            selectionMode = selectionMode,
+            progress = state.downloadProgress[item.id],
+            hasConnection = hasConnection,
+            deletionDue =
+                (item as? JollyfinEpisode)
+                    ?.takeIf { state.autoDeleteWatchedEnabled }
+                    ?.autoDeletionDue(state.autoDeleteWatchedHours),
+            onClick = { onItemClick(item) },
+            onPlayClick = { onPlayClick(item) },
+            onKeepClick = { onKeepClick(item) },
+            onToggleSelection = { onToggleSelection(item.id) },
+            onDownloadAction = {
+                if (it == DownloadAction.Cancel) onCancelRequest(item.id, fullTitle)
+                else onDownloadAction(item.id, it)
+            },
+            onSwipeDeleteRequest = {
+                onSwipeDeleteRequest(item.id, fullTitle, source?.path, source?.size)
+            },
+            deviceStorages = state.deviceStorages,
+            isMigrating = item.id in state.migratingIds,
+            onRedownloadRequest = { onRedownloadRequest(item) },
+        )
     }
 
     Scaffold(
@@ -536,10 +596,12 @@ private fun DownloadsScreenLayout(
                             )
                         pvrSelectionMode -> SelectionTitle(count = state.selectedPvrQueueIds.size)
                         else ->
-                            TopBarTitle(
-                                text = stringResource(CoreR.string.title_download),
-                                iconRes = CoreR.drawable.ic_download,
-                                iconTint = HeaderIconColors.Downloads,
+                            Text(
+                                text = stringResource(CoreR.string.nav_on_this_device),
+                                style = MaterialTheme.typography.headlineMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(start = 4.dp).semantics { heading() },
                             )
                     }
                 },
@@ -554,29 +616,6 @@ private fun DownloadsScreenLayout(
                     }
                 },
                 actions = {
-                    if (
-                        !selectionMode && !pvrSelectionMode && state.downloadProgress.isNotEmpty()
-                    ) {
-                        val allPaused =
-                            state.downloadProgress.values.all {
-                                it.status == DownloadManager.STATUS_PAUSED ||
-                                    it.status == DownloadProgress.STATUS_AWAITING_FOREGROUND
-                            }
-                        IconButton(onClick = if (allPaused) onResumeAllClick else onPauseAllClick) {
-                            Icon(
-                                painter =
-                                    painterResource(
-                                        if (allPaused) CoreR.drawable.ic_play
-                                        else CoreR.drawable.ic_pause
-                                    ),
-                                contentDescription =
-                                    stringResource(
-                                        if (allPaused) CoreR.string.resume_all_downloads
-                                        else CoreR.string.pause_all_downloads
-                                    ),
-                            )
-                        }
-                    }
                     if (selectionMode && state.deviceStorages.size > 1) {
                         IconButton(onClick = onMigrateClick) {
                             Icon(
@@ -586,30 +625,27 @@ private fun DownloadsScreenLayout(
                             )
                         }
                     }
-                    if (!state.isEmpty || pvrSelectionMode) {
+                    if (selectionMode || pvrSelectionMode) {
                         IconButton(onClick = onTrashClick) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_trash),
                                 contentDescription =
-                                    when {
-                                        selectionMode ->
-                                            stringResource(CoreR.string.delete_selected_downloads)
-                                        pvrSelectionMode ->
-                                            stringResource(
-                                                CoreR.string.pvr_queue_remove_selected_title
-                                            )
-                                        else -> stringResource(CoreR.string.clear_all_downloads)
-                                    },
+                                    stringResource(
+                                        if (selectionMode) CoreR.string.delete_selected_downloads
+                                        else CoreR.string.pvr_queue_remove_selected_title
+                                    ),
                             )
                         }
                     }
                     if (!selectionMode && !pvrSelectionMode) {
-                        IconButton(onClick = onSettingsClick) {
-                            Icon(
-                                painter = painterResource(CoreR.drawable.ic_settings),
-                                contentDescription = stringResource(CoreR.string.title_settings),
-                            )
-                        }
+                        DownloadsMenu(
+                            state = state,
+                            onPauseAllClick = onPauseAllClick,
+                            onResumeAllClick = onResumeAllClick,
+                            onSelectAllClick = { onToggleSelectAll(true) },
+                            onDeleteAllClick = onTrashClick,
+                            onSettingsClick = onSettingsClick,
+                        )
                     }
                 },
                 windowInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout),
@@ -625,13 +661,127 @@ private fun DownloadsScreenLayout(
             // and never receive taps, making its "Go to Home" button appear completely dead.
             PullToRefreshBox(isRefreshing = state.isRefreshing, onRefresh = onRefresh) {
                 LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    if (state.deviceStorages.isNotEmpty() || state.diskSpace.storage != null) {
+                    if (state.deviceStorages.isNotEmpty()) {
                         item {
-                            DownloadsStorageSummaryCard(
-                                localSources = localSources,
+                            DownloadsStorage(
+                                content = content,
                                 deviceStorages = state.deviceStorages,
-                                pvrStorage = state.diskSpace.storage,
                             )
+                        }
+                    }
+                    if (content.waiting.isNotEmpty() && !selectionMode) {
+                        item {
+                            WaitingCard(
+                                waiting = content.waiting,
+                                hasConnection = hasConnection,
+                                onGetNowClick = {
+                                    onForceGroup(content.waiting.map { it.item.id })
+                                },
+                            )
+                        }
+                    }
+                    val maxDownloadSizeBytes =
+                        state.maxDownloadSizeGb.toLong() * Constants.BYTES_PER_GIB
+                    if (
+                        state.maxDownloadSizeEnabled && totalLocalSizeBytes > maxDownloadSizeBytes
+                    ) {
+                        item {
+                            MaxDownloadSizeBanner(
+                                usedBytes = totalLocalSizeBytes,
+                                capBytes = maxDownloadSizeBytes,
+                            )
+                        }
+                    }
+                    if (brokenCount > 0) {
+                        item {
+                            BrokenDownloadsBanner(
+                                count = brokenCount,
+                                onRedownloadAllClick = onRedownloadAllBrokenClick,
+                            )
+                        }
+                    }
+                    if (selectionMode) {
+                        item {
+                            Row(
+                                modifier =
+                                    Modifier.fillMaxWidth()
+                                        .clickable { onToggleSelectAll(!allSelected) }
+                                        .padding(start = 8.dp, end = SIDE_PADDING, top = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(checked = allSelected, onCheckedChange = onToggleSelectAll)
+                                Spacer(modifier = Modifier.width(MaterialTheme.spacings.small))
+                                Text(
+                                    text = stringResource(CoreR.string.manage_downloads_select_all)
+                                )
+                            }
+                        }
+                    }
+                    if (content.onTheWay.isNotEmpty()) {
+                        item { ListHeading(CoreR.string.downloads_on_the_way) }
+                        items(
+                            items =
+                                if (showAllOnTheWay) content.onTheWay
+                                else content.onTheWay.take(ON_THE_WAY_COUNT),
+                            key = { it.item.id },
+                        ) { download ->
+                            row(download.item, null)
+                        }
+                        if (content.onTheWay.size > ON_THE_WAY_COUNT) {
+                            item {
+                                ShowMoreButton(
+                                    hiddenCount = content.onTheWay.size - ON_THE_WAY_COUNT,
+                                    expanded = showAllOnTheWay,
+                                    onClick = { showAllOnTheWay = !showAllOnTheWay },
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                    if (content.ready.isNotEmpty()) {
+                        item { ListHeading(CoreR.string.downloads_ready) }
+                    }
+                    content.ready.forEach { group ->
+                        // A film, or the only episode of a series: no need to unfold anything.
+                        if (group.items.size == 1) {
+                            val item = group.items.single()
+                            item(key = item.id) { row(item, null) }
+                            return@forEach
+                        }
+                        val showGroup =
+                            DownloadShowGroup(
+                                seriesId = group.id,
+                                seriesName = group.title,
+                                episodes = group.items.filterIsInstance<JollyfinEpisode>(),
+                            )
+                        val groupIds = group.items.map { it.id }.toSet()
+                        val groupSelected = state.selectedIds.containsAll(groupIds)
+                        val groupCollapsed = group.id !in expandedGroupIds
+                        item(key = group.id) {
+                            ShowGroupHeader(
+                                group = showGroup,
+                                checked = groupSelected,
+                                selectionMode = selectionMode,
+                                onToggle = { onToggleGroupSelection(groupIds, !groupSelected) },
+                                onLongClick = { onToggleGroupSelection(groupIds, !groupSelected) },
+                                onClick = { onShowClick(group.id) },
+                                collapsed = groupCollapsed,
+                                onToggleCollapsed = {
+                                    expandedGroupIds =
+                                        if (groupCollapsed) expandedGroupIds + group.id
+                                        else expandedGroupIds - group.id
+                                },
+                                swipeEnabled =
+                                    !selectionMode && groupIds.none { it in state.migratingIds },
+                                onSwipeDeleteRequest = { onSwipeDeleteGroupRequest(showGroup) },
+                                onSelectClick = { onToggleGroupSelection(groupIds, true) },
+                                deviceStorages = state.deviceStorages,
+                            )
+                        }
+                        if (!groupCollapsed) {
+                            items(items = group.items, key = { it.id }) { episode ->
+                                row(episode, episodeText(episode))
+                            }
                         }
                     }
                     if (
@@ -641,7 +791,7 @@ private fun DownloadsScreenLayout(
                     ) {
                         stickyHeader {
                             SectionHeader(
-                                text = stringResource(CoreR.string.pvr_queue_section_title),
+                                text = stringResource(CoreR.string.downloads_on_server),
                                 onLongClick =
                                     if (pvrQueueKeys.isNotEmpty()) {
                                         { onTogglePvrQueueSelectAll(!pvrAllSelected) }
@@ -781,180 +931,16 @@ private fun DownloadsScreenLayout(
                             }
                         }
                     }
-                    val maxDownloadSizeBytes =
-                        state.maxDownloadSizeGb.toLong() * Constants.BYTES_PER_GIB
-                    if (
-                        state.maxDownloadSizeEnabled && totalLocalSizeBytes > maxDownloadSizeBytes
-                    ) {
+                    state.diskSpace.storage?.let { storage ->
                         item {
-                            MaxDownloadSizeBanner(
-                                usedBytes = totalLocalSizeBytes,
-                                capBytes = maxDownloadSizeBytes,
-                            )
-                        }
-                    }
-                    if (brokenCount > 0) {
-                        item {
-                            BrokenDownloadsBanner(
-                                count = brokenCount,
-                                onRedownloadAllClick = onRedownloadAllBrokenClick,
-                            )
-                        }
-                    }
-                    if (selectionMode) {
-                        item {
-                            Row(
+                            StorageUsageBar(
+                                iconRes = CoreR.drawable.ic_server,
+                                label = stringResource(CoreR.string.storage_summary_server),
+                                usedBytes =
+                                    (storage.totalBytes - storage.freeBytes).coerceAtLeast(0L),
+                                totalBytes = storage.totalBytes,
                                 modifier =
-                                    Modifier.fillMaxWidth()
-                                        .clickable { onToggleSelectAll(!allSelected) }
-                                        .padding(
-                                            horizontal = MaterialTheme.spacings.default,
-                                            vertical = MaterialTheme.spacings.small,
-                                        ),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(checked = allSelected, onCheckedChange = onToggleSelectAll)
-                                Spacer(modifier = Modifier.width(MaterialTheme.spacings.small))
-                                Text(
-                                    text = stringResource(CoreR.string.manage_downloads_select_all)
-                                )
-                            }
-                        }
-                    }
-                    if (state.movies.isNotEmpty()) {
-                        stickyHeader {
-                            SectionHeader(
-                                text = stringResource(CoreR.string.movies_label),
-                                onClick = onMoviesClick,
-                                collapsed = moviesCollapsed,
-                                onToggleCollapsed = { moviesCollapsed = !moviesCollapsed },
-                            )
-                        }
-                        if (!moviesCollapsed) {
-                            items(items = state.movies, key = { it.id }) { movie ->
-                                DownloadRow(
-                                    item = movie,
-                                    title = movie.name,
-                                    checked = movie.id in state.selectedIds,
-                                    selectionMode = selectionMode,
-                                    progress = state.downloadProgress[movie.id],
-                                    onClick = { onItemClick(movie) },
-                                    onLongClick = { onToggleSelection(movie.id) },
-                                    onToggleSelection = { onToggleSelection(movie.id) },
-                                    onDownloadAction = {
-                                        if (it == DownloadAction.Cancel) {
-                                            onCancelRequest(movie.id, movie.name)
-                                        } else {
-                                            onDownloadAction(movie.id, it)
-                                        }
-                                    },
-                                    onSwipeDeleteRequest = {
-                                        val source =
-                                            movie.sources.firstOrNull {
-                                                it.type == JollyfinSourceType.LOCAL
-                                            }
-                                        onSwipeDeleteRequest(
-                                            movie.id,
-                                            movie.name,
-                                            source?.path,
-                                            source?.size,
-                                        )
-                                    },
-                                    deviceStorages = state.deviceStorages,
-                                    isMigrating = movie.id in state.migratingIds,
-                                    onRedownloadRequest = { onRedownloadRequest(movie) },
-                                )
-                            }
-                        }
-                    }
-                    state.showGroups.forEach { group ->
-                        val groupIds = group.episodes.map { it.id }.toSet()
-                        val groupSelected =
-                            groupIds.isNotEmpty() && state.selectedIds.containsAll(groupIds)
-                        val hasQueuedEpisode =
-                            group.episodes.any {
-                                state.downloadProgress[it.id]?.status in
-                                    setOf(
-                                        DownloadManager.STATUS_PENDING,
-                                        DownloadProgress.STATUS_AWAITING_NETWORK,
-                                    )
-                            }
-                        val hasActiveDownload =
-                            group.episodes.any {
-                                state.downloadProgress[it.id]?.status?.let { status ->
-                                    status != DownloadManager.STATUS_SUCCESSFUL
-                                } == true
-                            }
-                        val hasMigratingEpisode = group.episodes.any { it.id in state.migratingIds }
-                        val groupCollapsed = group.seriesId !in expandedGroupIds
-                        stickyHeader {
-                            ShowGroupHeader(
-                                group = group,
-                                checked = groupSelected,
-                                selectionMode = selectionMode,
-                                onToggle = { onToggleGroupSelection(groupIds, !groupSelected) },
-                                onLongClick = { onToggleGroupSelection(groupIds, !groupSelected) },
-                                onClick = { onShowClick(group.seriesId) },
-                                canForce = hasQueuedEpisode,
-                                onForceClick = { onForceGroup(group.episodes.map { it.id }) },
-                                collapsed = groupCollapsed,
-                                onToggleCollapsed = {
-                                    expandedGroupIds =
-                                        if (groupCollapsed) expandedGroupIds + group.seriesId
-                                        else expandedGroupIds - group.seriesId
-                                },
-                                swipeEnabled =
-                                    !selectionMode && !hasActiveDownload && !hasMigratingEpisode,
-                                onSwipeDeleteRequest = { onSwipeDeleteGroupRequest(group) },
-                                onSelectClick = { onToggleGroupSelection(groupIds, true) },
-                                deviceStorages = state.deviceStorages,
-                            )
-                        }
-                        if (groupCollapsed) return@forEach
-                        items(items = group.episodes, key = { it.id }) { episode ->
-                            val episodeTitle =
-                                stringResource(
-                                    CoreR.string.episode_name_extended,
-                                    episode.parentIndexNumber,
-                                    episode.indexNumber,
-                                    episode.name,
-                                )
-                            DownloadRow(
-                                item = episode,
-                                title = episodeTitle,
-                                checked = episode.id in state.selectedIds,
-                                selectionMode = selectionMode,
-                                progress = state.downloadProgress[episode.id],
-                                onClick = { onItemClick(episode) },
-                                onLongClick = { onToggleSelection(episode.id) },
-                                onToggleSelection = { onToggleSelection(episode.id) },
-                                onDownloadAction = {
-                                    if (it == DownloadAction.Cancel) {
-                                        onCancelRequest(episode.id, episodeTitle)
-                                    } else {
-                                        onDownloadAction(episode.id, it)
-                                    }
-                                },
-                                onSwipeDeleteRequest = {
-                                    val source =
-                                        episode.sources.firstOrNull {
-                                            it.type == JollyfinSourceType.LOCAL
-                                        }
-                                    onSwipeDeleteRequest(
-                                        episode.id,
-                                        episodeTitle,
-                                        source?.path,
-                                        source?.size,
-                                    )
-                                },
-                                deviceStorages = state.deviceStorages,
-                                isMigrating = episode.id in state.migratingIds,
-                                onRedownloadRequest = { onRedownloadRequest(episode) },
-                                isMarkedForDeletion =
-                                    state.autoDeleteWatchedEnabled &&
-                                        episode.isMarkedForAutoDeletion(
-                                            state.autoDeleteWatchedHours
-                                        ),
+                                    Modifier.padding(horizontal = SIDE_PADDING, vertical = 16.dp),
                             )
                         }
                     }
@@ -970,7 +956,7 @@ private fun DownloadsScreenLayout(
                     state.pvrErrors.isEmpty()
             ) {
                 DownloadsEmptyState(
-                    onGoToHomeClick = onGoToHomeClick,
+                    onFindClick = onFindClick.takeUnless { LocalOfflineMode.current },
                     modifier = Modifier.align(Alignment.Center),
                 )
             }
@@ -979,7 +965,7 @@ private fun DownloadsScreenLayout(
 }
 
 @Composable
-private fun DownloadsEmptyState(onGoToHomeClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun DownloadsEmptyState(onFindClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier.padding(horizontal = MaterialTheme.spacings.large),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1004,8 +990,13 @@ private fun DownloadsEmptyState(onGoToHomeClick: () -> Unit, modifier: Modifier 
             textAlign = TextAlign.Center,
         )
         Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
-        Button(onClick = onGoToHomeClick) {
-            Text(text = stringResource(CoreR.string.downloads_empty_go_home))
+        if (onFindClick != null) {
+            Button(onClick = onFindClick, shape = MaterialTheme.shapes.medium) {
+                ButtonContent(
+                    icon = CoreR.drawable.ic_search,
+                    text = stringResource(CoreR.string.home_empty_action),
+                )
+            }
         }
     }
 }
@@ -1083,84 +1074,6 @@ private fun BrokenDownloadsBanner(
                     Spacer(modifier = Modifier.width(MaterialTheme.spacings.small))
                     Text(text = stringResource(CoreR.string.broken_downloads_banner_action))
                 }
-            }
-        }
-    }
-}
-
-/**
- * Storage at a glance: on-device space used (with a highlighted sub-segment for what this app's own
- * downloads occupy), plus a single PVR-side number - see
- * [dev.pschmitt.jellyfin.models.PvrDiskSpaceResult] for why Sonarr/Radarr never both get a row, and
- * why there's no Jellyfin-server number at all (the server API has no storage endpoint).
- */
-@Composable
-private fun DownloadsStorageSummaryCard(
-    localSources: List<JollyfinSource>,
-    deviceStorages: List<DeviceStorageStats>,
-    pvrStorage: PvrServiceDiskSpace?,
-    modifier: Modifier = Modifier,
-) {
-    // Same horizontal inset as every other Card in this list (see cardMargin) so they all line up
-    // with each other and with the plain rows' content. The bottom margin separates it from
-    // whatever's next in the list (the local downloads section, or the PVR queue).
-    Card(
-        modifier =
-            modifier.fillMaxWidth().cardMargin().padding(bottom = MaterialTheme.spacings.medium)
-    ) {
-        Column(
-            modifier = Modifier.padding(MaterialTheme.spacings.medium),
-            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
-        ) {
-            deviceStorages.forEach { device ->
-                // Which local downloads actually live on *this* volume - a device where the
-                // configured download location is external/removable storage (an SD card) must
-                // not have its downloads' size shown against internal storage just because that
-                // happens to be index 0; matching by path against this volume's own root is what
-                // makes that attribution correct regardless of where downloads actually landed.
-                val localUsedBytes =
-                    remember(localSources, device.path) {
-                        localSources.filter { it.path.startsWith(device.path) }.sumOf { it.size }
-                    }
-                // The bar reflects the *whole volume's* used space (system + every other app),
-                // not just what this app downloaded - localUsedBytes is only highlighted as a
-                // sub-segment within that, so the bar answers "how full is this storage" rather
-                // than silently implying Jollyfin's downloads are the only thing using space.
-                val deviceUsedBytes = (device.totalBytes - device.availableBytes).coerceAtLeast(0L)
-                StorageUsageBar(
-                    iconRes =
-                        if (device.isRemovable) CoreR.drawable.ic_sd_card
-                        else CoreR.drawable.ic_smartphone,
-                    label =
-                        if (deviceStorages.size > 1) {
-                            stringResource(
-                                if (device.isRemovable) CoreR.string.external
-                                else CoreR.string.internal
-                            )
-                        } else {
-                            stringResource(CoreR.string.storage_summary_on_device)
-                        },
-                    usedBytes = deviceUsedBytes,
-                    totalBytes = device.totalBytes,
-                    highlightBytes = localUsedBytes.coerceAtMost(deviceUsedBytes),
-                    highlightCaption =
-                        if (localUsedBytes > 0) {
-                            stringResource(
-                                CoreR.string.storage_downloads_caption,
-                                formatBinaryFileSize(localUsedBytes),
-                            )
-                        } else {
-                            null
-                        },
-                )
-            }
-            pvrStorage?.let { pvr ->
-                StorageUsageBar(
-                    iconRes = CoreR.drawable.ic_server,
-                    label = stringResource(CoreR.string.storage_summary_server),
-                    usedBytes = (pvr.totalBytes - pvr.freeBytes).coerceAtLeast(0L),
-                    totalBytes = pvr.totalBytes,
-                )
             }
         }
     }
@@ -1438,8 +1351,6 @@ private fun ShowGroupHeader(
     onToggle: () -> Unit,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
-    canForce: Boolean = false,
-    onForceClick: () -> Unit = {},
     collapsed: Boolean = false,
     onToggleCollapsed: () -> Unit = {},
     swipeEnabled: Boolean = false,
@@ -1469,7 +1380,7 @@ private fun ShowGroupHeader(
     var menuOpen by remember { mutableStateOf(false) }
 
     SwipeToDeleteContainer(enabled = swipeEnabled, onSwipeDeleteRequest = onSwipeDeleteRequest) {
-        StickyCard {
+        Box {
             Row(
                 modifier =
                     Modifier.fillMaxWidth()
@@ -1477,18 +1388,14 @@ private fun ShowGroupHeader(
                             onClick = { if (selectionMode) onToggle() else onClick() },
                             onLongClick = onLongClick,
                         )
-                        .padding(
-                            start = MaterialTheme.spacings.medium,
-                            end = MaterialTheme.spacings.small,
-                            top = MaterialTheme.spacings.small,
-                            bottom = MaterialTheme.spacings.small,
-                        ),
+                        .padding(start = SIDE_PADDING, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(modifier = Modifier.width(32.dp).clip(MaterialTheme.shapes.extraSmall)) {
-                    ItemPoster(item = group.episodes.first(), direction = Direction.VERTICAL)
-                }
-                Spacer(modifier = Modifier.width(MaterialTheme.spacings.small))
+                WideImage(
+                    item = group.episodes.first(),
+                    modifier = Modifier.size(92.dp, 56.dp).clip(RoundedCornerShape(7.dp)),
+                )
+                Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = group.seriesName,
@@ -1517,17 +1424,9 @@ private fun ShowGroupHeader(
                                         formatBinaryFileSize(downloadedSizeBytes),
                                     ),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                             )
                         }
-                    }
-                }
-                if (!selectionMode && canForce) {
-                    IconButton(onClick = onForceClick) {
-                        Icon(
-                            painter = painterResource(CoreR.drawable.ic_fast_forward),
-                            contentDescription = stringResource(CoreR.string.download_action_force),
-                        )
                     }
                 }
                 if (!selectionMode) {
@@ -1595,18 +1494,21 @@ private fun ShowGroupHeader(
 private fun DownloadRow(
     item: JollyfinItem,
     title: String,
+    subtitle: String?,
     checked: Boolean,
     selectionMode: Boolean,
     progress: DownloadProgress?,
+    hasConnection: Boolean,
+    deletionDue: LocalDateTime?,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onPlayClick: () -> Unit,
+    onKeepClick: () -> Unit,
     onToggleSelection: () -> Unit,
     onDownloadAction: (DownloadAction) -> Unit,
     onSwipeDeleteRequest: () -> Unit,
     deviceStorages: List<DeviceStorageStats> = emptyList(),
     isMigrating: Boolean = false,
     onRedownloadRequest: () -> Unit = {},
-    isMarkedForDeletion: Boolean = false,
 ) {
     val activeProgress = progress?.takeIf { it.status != DownloadManager.STATUS_SUCCESSFUL }
     val isPending = activeProgress?.status == DownloadManager.STATUS_PENDING
@@ -1629,7 +1531,6 @@ private fun DownloadRow(
     // legitimately 0 bytes, so outside those states it means the file vanished from disk.
     val isBroken = activeProgress == null && !isMigrating && item.isDownloadBroken()
     val localSource = item.sources.firstOrNull { it.type == JollyfinSourceType.LOCAL }
-    val sizeBytes = localSource?.size ?: 0L
     val storageIcon =
         remember(localSource?.path, deviceStorages) {
             storageIconFor(localSource?.path, deviceStorages)
@@ -1656,33 +1557,40 @@ private fun DownloadRow(
                                 else -> onClick()
                             }
                         },
-                        onLongClick = onLongClick,
+                        onLongClickLabel = stringResource(CoreR.string.pvr_queue_select),
+                        onLongClick = onToggleSelection,
                     )
-                    .padding(
-                        horizontal = MaterialTheme.spacings.default,
-                        vertical = MaterialTheme.spacings.small,
-                    ),
+                    .padding(start = SIDE_PADDING, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(modifier = Modifier.width(96.dp).clip(MaterialTheme.shapes.small)) {
-                ItemPoster(item = item, direction = Direction.HORIZONTAL)
-            }
-            Spacer(modifier = Modifier.width(MaterialTheme.spacings.default))
+            WideImage(
+                item = item,
+                modifier = Modifier.size(92.dp, 56.dp).clip(RoundedCornerShape(7.dp)),
+            )
+            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
+                subtitle?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 when {
                     activeProgress != null -> {
                         if (isPaused && isPausedByBatterySaver) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = stringResource(CoreR.string.download_paused),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Icon(
@@ -1700,13 +1608,24 @@ private fun DownloadRow(
                                 text =
                                     when {
                                         isPending -> stringResource(CoreR.string.download_queued)
-                                        isPaused -> stringResource(CoreR.string.download_paused)
+                                        isPaused ->
+                                            if (activeProgress.percent > 0) {
+                                                stringResource(
+                                                    CoreR.string.download_paused_by_you_at,
+                                                    activeProgress.percent,
+                                                )
+                                            } else {
+                                                stringResource(CoreR.string.download_paused_by_you)
+                                            }
                                         isAwaitingForeground ->
                                             stringResource(
                                                 CoreR.string.download_awaiting_foreground
                                             )
                                         isAwaitingNetwork ->
-                                            stringResource(CoreR.string.download_awaiting_network)
+                                            stringResource(
+                                                if (hasConnection) CoreR.string.download_waits_wifi
+                                                else CoreR.string.download_waits_connection
+                                            )
                                         isVerifying ->
                                             stringResource(CoreR.string.download_verifying)
                                         activeProgress.percent >= 0 ->
@@ -1720,11 +1639,11 @@ private fun DownloadRow(
                                             )
                                         else -> stringResource(CoreR.string.download_downloading)
                                     },
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (!isPending && !isAwaitingForeground && !isAwaitingNetwork) {
+                        if (!isPending && !showResumeAction && !isAwaitingNetwork) {
                             Spacer(modifier = Modifier.height(4.dp))
                             LinearProgressIndicator(
                                 progress = { activeProgress.percent.coerceAtLeast(0) / 100f },
@@ -1739,7 +1658,7 @@ private fun DownloadRow(
                     isMigrating -> {
                         Text(
                             text = stringResource(CoreR.string.download_row_migrating),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -1758,7 +1677,7 @@ private fun DownloadRow(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(CoreR.string.download_row_broken),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
@@ -1775,28 +1694,10 @@ private fun DownloadRow(
                                 Spacer(modifier = Modifier.width(4.dp))
                             }
                             Text(
-                                text = formatBinaryFileSize(sizeBytes),
-                                style = MaterialTheme.typography.bodySmall,
+                                text = readyText(item = item, deletionDue = deletionDue),
+                                style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            if (isMarkedForDeletion) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Icon(
-                                    painter = painterResource(CoreR.drawable.ic_trash),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text =
-                                        stringResource(
-                                            CoreR.string.download_row_marked_for_deletion
-                                        ),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.tertiary,
-                                )
-                            }
                         }
                     }
                 }
@@ -1807,7 +1708,7 @@ private fun DownloadRow(
                     Checkbox(checked = checked, onCheckedChange = { onToggleSelection() })
                 }
                 activeProgress != null -> {
-                    if (isPending || isAwaitingNetwork) {
+                    if (isPending) {
                         IconButton(onClick = { onDownloadAction(DownloadAction.Force) }) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_fast_forward),
@@ -1815,7 +1716,7 @@ private fun DownloadRow(
                                     stringResource(CoreR.string.download_action_force),
                             )
                         }
-                    } else if (!isVerifying) {
+                    } else if (!isVerifying && !isAwaitingNetwork) {
                         IconButton(
                             onClick = {
                                 onDownloadAction(
@@ -1873,40 +1774,22 @@ private fun DownloadRow(
                         )
                     }
                 }
-                // Overflow instead of a play icon: tapping the row already opens the item, and a
-                // play icon here looked identical to the paused rows' "resume" one. Delete lives
-                // here so it isn't only reachable through the (invisible) swipe gesture.
                 item.isDownloaded() -> {
-                    var menuOpen by remember { mutableStateOf(false) }
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(
-                                painter = painterResource(CoreR.drawable.ic_more_vertical),
-                                contentDescription = stringResource(CoreR.string.more_options),
+                    if (deletionDue != null) {
+                        TextButton(
+                            onClick = onKeepClick,
+                            colors =
+                                ButtonDefaults.textButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.onSurface
+                                ),
+                        ) {
+                            ButtonContent(
+                                icon = CoreR.drawable.ic_check,
+                                text = stringResource(CoreR.string.action_keep),
                             )
                         }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(CoreR.string.pvr_queue_select)) },
-                                leadingIcon = {
-                                    Icon(
-                                        painter = painterResource(CoreR.drawable.ic_check),
-                                        contentDescription = null,
-                                    )
-                                },
-                                onClick = {
-                                    menuOpen = false
-                                    onToggleSelection()
-                                },
-                            )
-                            DeleteMenuItem(
-                                text = stringResource(CoreR.string.delete_download),
-                                onClick = {
-                                    menuOpen = false
-                                    onSwipeDeleteRequest()
-                                },
-                            )
-                        }
+                    } else {
+                        PlayIconButton(item = item, onClick = onPlayClick)
                     }
                 }
             }
@@ -2579,8 +2462,7 @@ private fun SelectionTitle(count: Int, sizeBytes: Long = 0L) {
  * rail. Together with the cards' own [MaterialTheme.spacings.medium] inner padding it adds up to
  * the plain rows' [MaterialTheme.spacings.default] padding, keeping card and row content aligned.
  */
-@Composable
-private fun Modifier.cardMargin(): Modifier = padding(horizontal = MaterialTheme.spacings.small)
+@Composable private fun Modifier.cardMargin(): Modifier = padding(horizontal = 12.dp)
 
 /**
  * A [Card] for sticky headers: the inset around it is filled with the screen background, otherwise
@@ -2673,3 +2555,246 @@ private fun PvrSource.toPvrService(): PvrService =
         PvrSource.SONARR -> PvrService.SONARR
         PvrSource.RADARR -> PvrService.RADARR
     }
+
+@Composable
+private fun ListHeading(@StringRes text: Int) {
+    Text(
+        text = stringResource(text),
+        style = MaterialTheme.typography.titleLarge,
+        modifier =
+            Modifier.padding(start = SIDE_PADDING, end = SIDE_PADDING, top = 18.dp, bottom = 4.dp)
+                .semantics { heading() },
+    )
+}
+
+/** What a finished download still has to offer, and when it goes away by itself. */
+@Composable
+private fun readyText(item: JollyfinItem, deletionDue: LocalDateTime?): String {
+    val minutes = item.minutesLeft?.let { durationText(it) }
+    return when {
+        deletionDue != null -> {
+            val days = ChronoUnit.DAYS.between(LocalDate.now(), deletionDue.toLocalDate()).toInt()
+            when {
+                days <= 0 -> stringResource(CoreR.string.download_leaves_today)
+                days == 1 -> stringResource(CoreR.string.download_leaves_tomorrow)
+                else -> pluralStringResource(CoreR.plurals.download_leaves_days, days, days)
+            }
+        }
+        item.isStarted && minutes != null -> stringResource(CoreR.string.time_left, minutes)
+        item.played -> stringResource(CoreR.string.download_watched)
+        else -> minutes ?: formatBinaryFileSize(item.sources.sumOf { it.size })
+    }
+}
+
+/** How much room the downloads take, and how much is left, per storage volume. */
+@Composable
+private fun DownloadsStorage(
+    content: DownloadsContent,
+    deviceStorages: List<DeviceStorageStats>,
+) {
+    Column(
+        modifier =
+            Modifier.padding(start = SIDE_PADDING, end = SIDE_PADDING, top = 6.dp, bottom = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        deviceStorages.forEach { device ->
+            val (ready, coming) = content.bytesOn(device.path)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (deviceStorages.size > 1) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            painter =
+                                painterResource(
+                                    if (device.isRemovable) CoreR.drawable.ic_sd_card
+                                    else CoreR.drawable.ic_smartphone
+                                ),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text =
+                                stringResource(
+                                    if (device.isRemovable) CoreR.string.external
+                                    else CoreR.string.internal
+                                ),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                    }
+                }
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .height(14.dp)
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(MaterialTheme.colorScheme.surfaceBright),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    listOf(
+                            ready to MaterialTheme.colorScheme.primary,
+                            coming to MaterialTheme.colorScheme.tertiaryContainer,
+                            device.availableBytes to MaterialTheme.colorScheme.outlineVariant,
+                        )
+                        .filter { (bytes, _) -> bytes > 0 }
+                        .forEach { (bytes, color) ->
+                            Box(Modifier.weight(bytes.toFloat()).fillMaxHeight().background(color))
+                        }
+                }
+                Text(
+                    text =
+                        listOfNotNull(
+                                ready
+                                    .takeIf { it > 0 }
+                                    ?.let {
+                                        stringResource(
+                                            CoreR.string.storage_ready,
+                                            formatBinaryFileSize(it),
+                                        )
+                                    },
+                                coming
+                                    .takeIf { it > 0 }
+                                    ?.let {
+                                        stringResource(
+                                            CoreR.string.storage_on_the_way,
+                                            formatBinaryFileSize(it),
+                                        )
+                                    },
+                                stringResource(
+                                    CoreR.string.storage_free,
+                                    formatBinaryFileSize(device.availableBytes),
+                                ),
+                            )
+                            .joinToString(", "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Downloads that wait for a network the settings allow, and the way around that. */
+@Composable
+private fun WaitingCard(
+    waiting: List<ActiveDownload>,
+    hasConnection: Boolean,
+    onGetNowClick: () -> Unit,
+) {
+    val bytesLeft = waiting.map { it.bytesLeft }
+    Card(
+        modifier =
+            Modifier.fillMaxWidth().padding(start = SIDE_PADDING, end = SIDE_PADDING, top = 14.dp),
+        shape = MaterialTheme.shapes.medium,
+        colors =
+            CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            ),
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text =
+                        pluralStringResource(
+                            if (hasConnection) CoreR.plurals.downloads_wait_wifi
+                            else CoreR.plurals.downloads_wait_connection,
+                            waiting.size,
+                            waiting.size,
+                        ),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                    text =
+                        when {
+                            !hasConnection ->
+                                stringResource(CoreR.string.downloads_wait_connection_text)
+                            bytesLeft.any { it == null } ->
+                                stringResource(CoreR.string.downloads_would_use_mobile_unknown)
+                            else ->
+                                stringResource(
+                                    CoreR.string.downloads_would_use_mobile,
+                                    formatBinaryFileSize(bytesLeft.sumOf { it ?: 0L }),
+                                )
+                        },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            if (hasConnection) {
+                TextButton(
+                    onClick = onGetNowClick,
+                    colors =
+                        ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer
+                        ),
+                ) {
+                    ButtonContent(
+                        icon = CoreR.drawable.ic_download,
+                        text = stringResource(CoreR.string.action_get_now),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Everything that acts on the whole page. */
+@Composable
+private fun DownloadsMenu(
+    state: DownloadsState,
+    onPauseAllClick: () -> Unit,
+    onResumeAllClick: () -> Unit,
+    onSelectAllClick: () -> Unit,
+    onDeleteAllClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val allPaused =
+        state.downloadProgress.values.all {
+            it.status == DownloadManager.STATUS_PAUSED ||
+                it.status == DownloadProgress.STATUS_AWAITING_FOREGROUND
+        }
+    val entry: @Composable (Int, Int, () -> Unit) -> Unit = { icon, text, onClick ->
+        DropdownMenuItem(
+            text = { Text(stringResource(text)) },
+            leadingIcon = { Icon(painter = painterResource(icon), contentDescription = null) },
+            onClick = {
+                expanded = false
+                onClick()
+            },
+        )
+    }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                painter = painterResource(CoreR.drawable.ic_more_vertical),
+                contentDescription = stringResource(CoreR.string.more_options),
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            if (state.downloadProgress.isNotEmpty()) {
+                if (allPaused) {
+                    entry(
+                        CoreR.drawable.ic_play,
+                        CoreR.string.resume_all_downloads,
+                        onResumeAllClick,
+                    )
+                } else {
+                    entry(
+                        CoreR.drawable.ic_pause,
+                        CoreR.string.pause_all_downloads,
+                        onPauseAllClick,
+                    )
+                }
+            }
+            if (!state.isEmpty) {
+                entry(CoreR.drawable.ic_check, CoreR.string.downloads_select_all, onSelectAllClick)
+                entry(CoreR.drawable.ic_trash, CoreR.string.clear_all_downloads, onDeleteAllClick)
+            }
+            entry(CoreR.drawable.ic_settings, CoreR.string.download_settings, onSettingsClick)
+        }
+    }
+}

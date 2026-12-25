@@ -52,7 +52,6 @@
     <string name="no_downloads">You have nothing downloaded</string>
     <string name="downloads_empty_title">No downloads yet</string>
     <string name="downloads_empty_message">To download media, open an episode or movie and press the download button.</string>
-    <string name="downloads_empty_go_home">Go to Home</string>
     <string name="search">Search</string>
     <string name="no_search_results">No search results</string>
     <string name="device_name">Device name</string>
@@ -484,9 +483,7 @@
     <string name="pvr_queue_section_empty">No pending downloads</string>
     <string name="pvr_queue_season_cluster_count">%d episodes</string>
     <string name="pvr_queue_loading">Checking Sonarr/Radarr…</string>
-    <string name="storage_summary_on_device">This Device</string>
     <string name="storage_summary_server">Server storage</string>
-    <string name="storage_downloads_caption">%1$s used by downloads</string>
     <string name="pvr_download_channel_name">PVR downloads</string>
     <string name="pvr_download_channel_description">Sonarr/Radarr queue entries that finished importing into your library</string>
     <string name="pvr_download_finished_notification">Download finished</string>
@@ -594,4 +591,94 @@
     <string name="lost_credentials_services">Missing: %1$s</string>
     <string name="lost_credentials_cli">The token for local CLI access is gone too. Copy the new one from Settings.</string>
     <string name="lost_credentials_open">Open profiles</string>
+    <!-- Phone redesign (JF-108): Watch, Find, On this phone -->
+    <string name="nav_watch">Watch</string>
+    <string name="nav_find">Find</string>
+    <string name="nav_on_this_device">On this phone</string>
+    <string name="action_play">Play</string>
+    <string name="action_play_item">Play %1$s</string>
+    <string name="action_resume_left">Resume, %1$s left</string>
+    <string name="action_play_length">Play, %1$s</string>
+    <string name="action_back">Back</string>
+    <string name="action_search">Search</string>
+    <string name="action_get_now">Get now</string>
+    <string name="action_keep">Keep</string>
+    <string name="action_show_more">Show %1$d more</string>
+    <string name="action_show_less">Show less</string>
+    <string name="action_work_offline">Work offline</string>
+    <string name="time_minutes">%1$d min</string>
+    <string name="time_hours">%1$d h</string>
+    <string name="time_hours_minutes">%1$d h %2$d min</string>
+    <string name="time_left">%1$s left</string>
+    <string name="home_stopped_at">You stopped %1$s in</string>
+    <string name="home_up_next">Up next</string>
+    <string name="home_also_started">Also started</string>
+    <string name="home_empty_title">Nothing started yet</string>
+    <string name="home_empty_message">Films and episodes you start wait for you here.</string>
+    <string name="home_empty_action">Find something to watch</string>
+    <string name="home_offline">Offline</string>
+    <string name="home_no_connection">No connection to the server</string>
+    <string name="home_more">More</string>
+    <string name="home_switch_profile">Switch server or profile</string>
+    <string name="home_switch_profile_current">Now: %1$s</string>
+    <string name="find_field_label">Search films, series and people</string>
+    <string name="find_placeholder">Films, series, people</string>
+    <string name="find_clear">Clear search</string>
+    <string name="find_i_have">I have</string>
+    <string name="find_any_time">Any time</string>
+    <string name="find_started">Started, %1$s left</string>
+    <string name="find_series">Series</string>
+    <string name="find_person">Person</string>
+    <string name="find_people">People</string>
+    <string name="find_nothing_fits">Nothing fits. Try more time or another word.</string>
+    <string name="find_nothing_found">Nothing found. Try another word.</string>
+    <string name="find_nothing_yet">Type a title or pick how much time you have.</string>
+    <string name="find_nothing_offline">Nothing on this device yet.</string>
+    <string name="find_failed">Could not search. Check the connection.</string>
+    <string name="find_looking">Looking…</string>
+    <plurals name="find_titles">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles</item>
+    </plurals>
+    <plurals name="find_titles_started_first">
+        <item quantity="one">%1$d title</item>
+        <item quantity="other">%1$d titles, started ones first</item>
+    </plurals>
+    <plurals name="find_fit">
+        <item quantity="one">%1$d fits</item>
+        <item quantity="other">%1$d fit</item>
+    </plurals>
+    <plurals name="find_fit_started_first">
+        <item quantity="one">%1$d fits</item>
+        <item quantity="other">%1$d fit, started ones first</item>
+    </plurals>
+    <string name="storage_ready">%1$s ready</string>
+    <string name="storage_on_the_way">%1$s on the way</string>
+    <string name="storage_free">%1$s free</string>
+    <plurals name="downloads_wait_wifi">
+        <item quantity="one">%1$d waits for Wi-Fi</item>
+        <item quantity="other">%1$d wait for Wi-Fi</item>
+    </plurals>
+    <plurals name="downloads_wait_connection">
+        <item quantity="one">%1$d waits for a connection</item>
+        <item quantity="other">%1$d wait for a connection</item>
+    </plurals>
+    <string name="downloads_would_use_mobile">%1$s would use mobile data</string>
+    <string name="downloads_would_use_mobile_unknown">Getting them now uses mobile data</string>
+    <string name="downloads_wait_connection_text">They go on by themselves.</string>
+    <string name="downloads_on_the_way">On the way</string>
+    <string name="downloads_ready">Ready to watch</string>
+    <string name="downloads_on_server">Coming to the server</string>
+    <string name="download_waits_wifi">Waits for Wi-Fi</string>
+    <string name="download_waits_connection">Waits for a connection</string>
+    <string name="download_paused_by_you">Paused by you</string>
+    <string name="download_paused_by_you_at">Paused by you at %1$d%%</string>
+    <string name="download_watched">Watched</string>
+    <string name="download_leaves_today">Watched, leaves today</string>
+    <string name="download_leaves_tomorrow">Watched, leaves tomorrow</string>
+    <plurals name="download_leaves_days">
+        <item quantity="one">Watched, leaves in %1$d day</item>
+        <item quantity="other">Watched, leaves in %1$d days</item>
+    </plurals>
+    <string name="downloads_select_all">Select all</string>
 </resources>

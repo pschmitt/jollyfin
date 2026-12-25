@@ -364,6 +364,15 @@ constructor(
         }
     }
 
+    /** Keeps a watched download that would otherwise be deleted automatically. */
+    fun keep(item: JollyfinItem) {
+        val source = item.sources.firstOrNull { it.type == JollyfinSourceType.LOCAL } ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { database.setSourceExcludeFromAutoDelete(source.id, true) }
+            refreshDownloads()
+        }
+    }
+
     fun deleteSelected() {
         deleteItems(_state.value.selectedIds.toList())
     }
