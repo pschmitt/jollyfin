@@ -106,6 +106,8 @@ android {
         compose = true
     }
 
+    testOptions { unitTests { isIncludeAndroidResources = true } }
+
     dependenciesInfo {
         // Disables dependency metadata when building APKs.
         includeInApk = false
@@ -175,6 +177,12 @@ dependencies {
 
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.androidx.navigation.compose)
+
+    // Renders the pages with made-up media, without an emulator - see PageScreenshotTest.kt.
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.test.ext.junit)
 
     // Play Store screenshot capture (FINDROID-71) - see ci/jellyfin/README.md and
     // StoreScreenshotTest.kt. Not used by any other test in this module.
