@@ -52,6 +52,7 @@ import dev.pschmitt.jellyfin.film.presentation.calendar.CalendarState
 import dev.pschmitt.jellyfin.film.presentation.calendar.CalendarViewModel
 import dev.pschmitt.jellyfin.models.CalendarEntry
 import dev.pschmitt.jellyfin.models.PvrSource
+import dev.pschmitt.jellyfin.models.messages
 import dev.pschmitt.jellyfin.presentation.components.TopBarTitle
 import dev.pschmitt.jellyfin.presentation.film.components.PvrErrorBanner
 import dev.pschmitt.jellyfin.presentation.theme.HeaderIconColors
@@ -107,7 +108,7 @@ fun CalendarScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CalendarScreenLayout(
+internal fun CalendarScreenLayout(
     state: CalendarState,
     onEntryClick: (CalendarEntry) -> Unit = {},
     onRefresh: () -> Unit = {},
@@ -155,7 +156,7 @@ private fun CalendarScreenLayout(
         contentWindowInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout),
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            if (state.isEmpty && !state.isLoading) {
+            if (state.isEmpty && !state.isLoading && state.serviceErrors.isEmpty()) {
                 Text(
                     text = stringResource(CoreR.string.calendar_empty),
                     modifier = Modifier.align(Alignment.Center),
@@ -167,7 +168,8 @@ private fun CalendarScreenLayout(
                     if (state.serviceErrors.isNotEmpty()) {
                         item {
                             PvrErrorBanner(
-                                errors = state.serviceErrors,
+                                messages = state.serviceErrors.messages(),
+                                onRetry = onRefresh,
                                 modifier =
                                     Modifier.padding(
                                         horizontal = MaterialTheme.spacings.default,

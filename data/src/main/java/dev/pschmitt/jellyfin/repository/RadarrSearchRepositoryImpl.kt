@@ -114,7 +114,7 @@ class RadarrSearchRepositoryImpl(
             throw e
         } catch (e: Exception) {
             Timber.w(e, "Radarr search action failed")
-            Result.failure(mapPvrSearchError("Radarr", e))
+            Result.failure(mapPvrError("Radarr", e))
         }
     }
 

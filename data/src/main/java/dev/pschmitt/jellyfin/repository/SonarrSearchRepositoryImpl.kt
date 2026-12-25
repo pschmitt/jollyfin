@@ -151,7 +151,7 @@ class SonarrSearchRepositoryImpl(
             throw e
         } catch (e: Exception) {
             Timber.w(e, "Sonarr search action failed")
-            Result.failure(mapPvrSearchError("Sonarr", e))
+            Result.failure(mapPvrError("Sonarr", e))
         }
     }
 

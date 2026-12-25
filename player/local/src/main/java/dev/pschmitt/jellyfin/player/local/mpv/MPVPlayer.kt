@@ -62,6 +62,8 @@ class MPVPlayer(
     private var audioFocusCallback: () -> Unit = {}
     private lateinit var audioFocusRequest: AudioFocusRequestCompat
     private val handler: Handler = Handler(context.mainLooper)
+    private var isReleased = false
+    private var videoSurfaceView: SurfaceView? = null
 
     private constructor(
         builder: Builder
@@ -628,6 +630,7 @@ class MPVPlayer(
      *   [AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK].
      */
     override fun onAudioFocusChange(focusChange: Int) {
+        if (isReleased) return
         when (focusChange) {
             AudioManager.AUDIOFOCUS_LOSS,
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
@@ -1095,8 +1098,14 @@ class MPVPlayer(
             AudioManagerCompat.abandonAudioFocusRequest(audioManager, audioFocusRequest)
         }
         resetInternalState()
+        // Closed quickly, the surface goes away only after the player.
+        isReleased = true
+        videoSurfaceView?.holder?.removeCallback(surfaceHolder)
+        videoSurfaceView = null
         mpvLib.removeObserver(this)
         mpvLib.destroy()
+        // What mpv reported last may still be waiting for its turn, and must not reach it anymore.
+        handler.removeCallbacksAndMessages(null)
     }
 
     override fun getCurrentTracks(): Tracks {
@@ -1324,6 +1333,7 @@ class MPVPlayer(
      * @param surfaceView The surface view.
      */
     override fun setVideoSurfaceView(surfaceView: SurfaceView?) {
+        videoSurfaceView = surfaceView
         surfaceView?.holder?.addCallback(surfaceHolder)
     }
 
@@ -1506,6 +1516,7 @@ class MPVPlayer(
              * @param holder The SurfaceHolder whose surface is being created.
              */
             override fun surfaceCreated(holder: SurfaceHolder) {
+                if (isReleased) return
                 mpvLib.attachSurface(holder.surface)
                 mpvLib.setOptionString("force-window", "yes")
                 mpvLib.setOptionString("vo", videoOutput)
@@ -1527,6 +1538,7 @@ class MPVPlayer(
                 width: Int,
                 height: Int,
             ) {
+                if (isReleased) return
                 mpvLib.setPropertyString("android-surface-size", "${width}x$height")
             }
 
@@ -1539,6 +1551,7 @@ class MPVPlayer(
              * @param holder The SurfaceHolder whose surface is being destroyed.
              */
             override fun surfaceDestroyed(holder: SurfaceHolder) {
+                if (isReleased) return
                 mpvLib.setOptionString("vo", "null")
                 mpvLib.setOptionString("force-window", "no")
                 mpvLib.detachSurface()

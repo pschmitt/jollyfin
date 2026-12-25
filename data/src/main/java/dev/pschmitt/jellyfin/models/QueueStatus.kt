@@ -46,8 +46,59 @@ data class PvrQueueSnapshot(
     val pendingSources: Set<PvrSource> = emptySet(),
 )
 
+/** Why Sonarr, Radarr or Seerr could not be used. */
+enum class PvrFailure {
+    SIGN_IN_PAGE,
+    KEY_REFUSED,
+    BAD_ADDRESS,
+    UNREACHABLE,
+    TOO_SLOW,
+    PROXY_GAVE_UP,
+    UNREADABLE,
+    OTHER;
+
+    /** One sentence for all [services] it happened to, `null` for [OTHER]. */
+    fun message(services: List<String>): String? {
+        val names = services.joinToString(" and ")
+        val several = services.size > 1
+        val them = if (several) "them" else "it"
+        val addresses = if (several) "their addresses" else "its address"
+        return when (this) {
+            SIGN_IN_PAGE ->
+                "$names ${if (several) "are" else "is"} behind a sign-in page, " +
+                    "so Jollyfin can't read $them."
+            KEY_REFUSED ->
+                "$names refused the API ${if (several) "keys" else "key"}. " +
+                    "Check $them in the settings."
+            BAD_ADDRESS ->
+                if (several) "The addresses of $names aren't valid. Check them in the settings."
+                else "The address of $names isn't valid. Check it in the settings."
+            UNREACHABLE -> "Jollyfin can't reach $names. Check your connection and $addresses."
+            TOO_SLOW -> "$names took too long to answer. A slow indexer can cause this."
+            PROXY_GAVE_UP ->
+                "$names did not answer the proxy in front of $them. Try again in a moment."
+            UNREADABLE ->
+                "$names sent an answer Jollyfin can't read. Check $addresses in the settings."
+            OTHER -> null
+        }
+    }
+}
+
 /** A user-presentable per-service fetch failure - [message] already names the service. */
-data class PvrFetchError(val source: PvrSource, val message: String)
+data class PvrFetchError(
+    val source: PvrSource,
+    val message: String,
+    val failure: PvrFailure = PvrFailure.OTHER,
+)
+
+/** One message per reason, so two services with the same trouble don't say it twice. */
+fun List<PvrFetchError>.messages(): List<String> =
+    groupBy { it.failure }
+        .flatMap { (failure, errors) ->
+            val names = errors.map { it.source.label }.distinct()
+            (if (names.size > 1) failure.message(names) else null)?.let(::listOf)
+                ?: errors.map { it.message }.distinct()
+        }
 
 /**
  * The download-progress payload of a single Sonarr/Radarr queue entry (see [PvrQueueEntry] for the
@@ -72,9 +123,9 @@ data class QueueStatus(
     val queueItemId: Int = 0,
 )
 
-enum class PvrSource {
-    SONARR,
-    RADARR,
+enum class PvrSource(val label: String) {
+    SONARR("Sonarr"),
+    RADARR("Radarr"),
 }
 
 enum class QueueItemStatus {

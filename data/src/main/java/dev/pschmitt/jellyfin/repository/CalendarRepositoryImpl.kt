@@ -133,11 +133,10 @@ class CalendarRepositoryImpl(
         }
     }
 
-    private fun fetchError(source: PvrSource, serviceName: String, e: Exception): PvrFetchError =
-        PvrFetchError(
-            source = source,
-            message = mapPvrSearchError(serviceName, e).message ?: "$serviceName request failed",
-        )
+    private fun fetchError(source: PvrSource, serviceName: String, e: Exception): PvrFetchError {
+        val error = mapPvrError(serviceName, e)
+        return PvrFetchError(source, error.message.orEmpty(), error.failure)
+    }
 
     /**
      * [jellyfinRepository.getItems] never populates [JollyfinShow.seasons] (it always defaults to

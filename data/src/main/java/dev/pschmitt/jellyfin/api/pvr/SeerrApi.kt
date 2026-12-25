@@ -6,7 +6,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonPrimitive
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -134,7 +133,7 @@ class SeerrApi(private val baseUrl: String, private val apiKey: String) {
         vararg pathSegments: String,
         queryParams: Map<String, String> = emptyMap(),
     ): String {
-        val builder = baseUrl.toHttpUrl().newBuilder()
+        val builder = PvrHttpClient.parseBaseUrl(baseUrl).newBuilder()
         pathSegments.forEach { builder.addPathSegments(it) }
         queryParams.forEach { (key, value) -> builder.addQueryParameter(key, value) }
         return builder.build().toString()
@@ -157,17 +156,7 @@ class SeerrApi(private val baseUrl: String, private val apiKey: String) {
                     }
                 }
                 .build()
-        client.newCall(request).execute().use { response ->
-            val body = response.body.string()
-            if (!response.isSuccessful) {
-                val snippet = body.take(4000).ifBlank { "(empty body)" }
-                throw PvrApiException(
-                    "Seerr request to $url failed with HTTP ${response.code}: $snippet",
-                    httpCode = response.code,
-                )
-            }
-            return body
-        }
+        return PvrHttpClient.execute(client, request, "Seerr")
     }
 
     companion object {

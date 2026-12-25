@@ -70,6 +70,7 @@ import dev.pschmitt.jellyfin.models.JollyfinShow
 import dev.pschmitt.jellyfin.models.SeerrMediaType
 import dev.pschmitt.jellyfin.models.SeerrSearchItem
 import dev.pschmitt.jellyfin.presentation.film.components.PlayIconButton
+import dev.pschmitt.jellyfin.presentation.film.components.PvrErrorBanner
 import dev.pschmitt.jellyfin.presentation.film.components.SectionServiceIcons
 import dev.pschmitt.jellyfin.presentation.film.components.SeerrResultRow
 import dev.pschmitt.jellyfin.presentation.film.components.WatchRow
@@ -360,6 +361,15 @@ private fun Results(
                     PersonRow(
                         person = person,
                         onClick = { onAction(SearchAction.OnPersonClick(person)) },
+                    )
+                }
+            }
+            state.seerrError?.let { message ->
+                item(key = "seerr-error") {
+                    PvrErrorBanner(
+                        messages = listOf(message),
+                        onRetry = { onAction(SearchAction.Search(state.query)) },
+                        modifier = Modifier.padding(top = 16.dp),
                     )
                 }
             }
