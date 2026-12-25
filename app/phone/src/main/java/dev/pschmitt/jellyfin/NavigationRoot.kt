@@ -14,6 +14,7 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldValue
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSuiteScaffoldState
 import androidx.compose.runtime.Composable
@@ -432,9 +433,13 @@ fun NavigationRoot(
             )
         }
 
-    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val observedBackStackEntry by navController.currentBackStackEntryAsState()
+    val navBackStackEntry = observedBackStackEntry ?: navController.currentBackStackEntry
 
-    val currentRoute = navBackStackEntry?.destination?.route
+    // Nothing is on the back stack yet when the app starts. Without a route, the bar would slide
+    // away and come back, and a tap on it in the meantime would hit the page behind it.
+    val currentRoute =
+        navBackStackEntry?.destination?.route ?: startDestination::class.qualifiedName
     val currentLibraryRoute = navBackStackEntry?.let { entry ->
         runCatching { entry.toRoute<LibraryRoute>() }.getOrNull()
     }
@@ -493,7 +498,11 @@ fun NavigationRoot(
     // it's unaffected either way and stays truly fullscreen.
     val showBottomBar = !isPreAuthRoute && (isTablet || navigationItems.any { it.isSelected() })
 
-    val navigationSuiteScaffoldState = rememberNavigationSuiteScaffoldState()
+    val navigationSuiteScaffoldState =
+        rememberNavigationSuiteScaffoldState(
+            if (showBottomBar) NavigationSuiteScaffoldValue.Visible
+            else NavigationSuiteScaffoldValue.Hidden
+        )
 
     LaunchedEffect(showBottomBar) {
         if (showBottomBar) {

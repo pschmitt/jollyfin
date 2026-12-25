@@ -163,10 +163,12 @@ constructor(
             val diskSpace = pvrDiskSpaceRepository.getDiskSpace()
             _state.update { it.copy(diskSpace = diskSpace) }
         }
-        viewModelScope.launch {
-            val deviceStorages = withContext(Dispatchers.IO) { downloader.getAllStorageStats() }
-            _state.update { it.copy(deviceStorages = deviceStorages) }
-        }
+        viewModelScope.launch { refreshDeviceStorages() }
+    }
+
+    private suspend fun refreshDeviceStorages() {
+        val deviceStorages = withContext(Dispatchers.IO) { downloader.getAllStorageStats() }
+        _state.update { it.copy(deviceStorages = deviceStorages) }
     }
 
     private suspend fun refreshDownloads() {
@@ -205,6 +207,9 @@ constructor(
                         }
                         .sortedBy { it.seriesName }
                 }
+
+            // Shown above the list, so coming later it would move the rows away under a finger.
+            if (_state.value.deviceStorages.isEmpty()) refreshDeviceStorages()
 
             val allIds = (movies.map { it.id } + episodes.map { it.id }).toSet()
             _state.update {
