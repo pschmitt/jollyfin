@@ -314,10 +314,22 @@ class QueueStatusRepositoryImpl(
                 _queueSnapshot.value.entries.any {
                     it.status.source == source && it.status.downloadId == downloadId
                 }
-            if (!stillQueued) return jellyfinRepository.refreshLibrary()
+            if (!stillQueued) return scanLibrary()
         }
         // Gave up waiting - scan anyway rather than never telling Jellyfin about a real import.
-        jellyfinRepository.refreshLibrary()
+        scanLibrary()
+    }
+
+    // Only administrators may start a scan. Nobody is waiting for this one, so a refusal must not
+    // take the app down with it.
+    private suspend fun scanLibrary() {
+        try {
+            jellyfinRepository.refreshLibrary()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Could not start a library scan after the import")
+        }
     }
 
     private suspend fun dropFromSnapshot(predicate: (PvrQueueEntry) -> Boolean) {
