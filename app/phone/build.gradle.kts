@@ -31,7 +31,7 @@ android {
         val gitRevision = System.getenv("GIT_REVISION") ?: "unknown"
         buildConfigField("String", "GIT_REVISION", "\"$gitRevision\"")
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "dev.pschmitt.jellyfin.QuietTestRunner"
     }
 
     signingConfigs {

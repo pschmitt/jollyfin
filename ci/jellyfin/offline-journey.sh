@@ -7,7 +7,7 @@ set -euo pipefail
 FIXTURE=http://127.0.0.1:8096
 PROXY_PORT=8097
 APP=dev.pschmitt.jollyfin.debug
-RUNNER="$APP.test/androidx.test.runner.AndroidJUnitRunner"
+RUNNER="$APP.test/dev.pschmitt.jellyfin.QuietTestRunner"
 TEST_CLASS=dev.pschmitt.jellyfin.OfflineJourneyTest
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
