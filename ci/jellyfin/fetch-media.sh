@@ -29,9 +29,9 @@ fetch() {
 
   mkdir -p "$dir"
   echo "Fetching $name trailer..." >&2
-  curl -sL --fail --max-time 120 -o "$out" "$video_url"
+  curl -sSL --fail --retry 5 --retry-delay 5 --retry-all-errors --max-time 120 -o "$out" "$video_url"
   echo "Fetching $name poster..." >&2
-  curl -sL --fail --max-time 60 -o "$dir/poster.jpg" "$poster_url"
+  curl -sSL --fail --retry 5 --retry-delay 5 --retry-all-errors --max-time 60 -o "$dir/poster.jpg" "$poster_url"
 }
 
 # Big Buck Bunny (2008) - Blender Foundation, CC BY 3.0. Official small iPhone-encoded trailer

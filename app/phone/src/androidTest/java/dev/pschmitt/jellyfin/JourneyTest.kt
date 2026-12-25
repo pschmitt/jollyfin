@@ -46,7 +46,11 @@ abstract class JourneyTest {
         waitFor("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
     }
 
-    protected fun openDownloads() = click("On this phone") { text("On this phone") }
+    protected fun openDownloads() {
+        click("On this phone") { text("On this phone") }
+        // While it fades out, Watch can still take a tap meant for the list.
+        waitUntilGone("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
+    }
 
     protected fun text(value: String) =
         compose.onAllNodesWithText(value, substring = true, useUnmergedTree = true)
