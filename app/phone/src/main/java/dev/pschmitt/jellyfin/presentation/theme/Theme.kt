@@ -15,7 +15,7 @@ import dev.pschmitt.jellyfin.core.presentation.theme.Spacings
 @Composable
 fun JollyfinTheme(
     darkTheme: Boolean? = isSystemInDarkTheme(),
-    dynamicColor: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = darkTheme ?: isSystemInDarkTheme()
@@ -29,7 +29,7 @@ fun JollyfinTheme(
             else -> lightScheme
         }
 
-    MaterialTheme(colorScheme = colorScheme, shapes = shapes) {
+    MaterialTheme(colorScheme = colorScheme, shapes = shapes, typography = typography) {
         CompositionLocalProvider(
             LocalContentColor provides contentColorFor(MaterialTheme.colorScheme.background),
             LocalSpacings provides Spacings,
