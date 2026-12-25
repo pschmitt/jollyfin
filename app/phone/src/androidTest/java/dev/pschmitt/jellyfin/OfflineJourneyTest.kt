@@ -87,9 +87,8 @@ class OfflineJourneyTest : JourneyTest() {
                 },
                 20_000,
             )
-        Thread.sleep(500)
-        captureE2eScreenshot("nothing-to-play")
         waitFor("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
+        captureE2eScreenshot("nothing-to-play")
     }
 
     @Test

@@ -127,13 +127,13 @@ class BackgroundPlaybackJourneyTest : JourneyTest() {
     @Test
     fun closingMpv() = journey {
         withMpv {
-            repeat(8) { round ->
+            repeat(12) { round ->
                 open(films[round % 2])
                 waitUntil("the player is there") { stageOfPlayer() == Stage.RESUMED }
                 if (round == 0) dismissFullScreenHint()
                 // From a film that is still loading to one that has been playing for a while.
                 Thread.sleep(500L + round % 4 * 3_000L)
-                if (round >= 4) press("pause")
+                if (round / 4 == 1) press("pause")
                 device.pressBack()
                 waitUntil("Back has closed the player, round $round") { stageOfPlayer() == null }
             }
