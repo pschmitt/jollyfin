@@ -2551,3 +2551,18 @@ Status: in progress (2026-12-23).
       the Android backup
 
 Status: in progress (2026-12-24).
+
+## JF-108: Phone app redesign (branch `redesign`)
+
+- [x] Watch: the title you stopped at fills the top, with Resume and the time left; other started
+      titles, the home sections and links to Media and Calendar follow
+- [x] Find: one field for films, series and people, with a filter for the time you have
+- [x] On this phone: storage bar, what waits for Wi-Fi with "Get now", what is on the way, what is
+      ready; watched episodes say when they leave and can be kept
+- [x] Own colors and font (Red Hat Display); dynamic colors stay available as a setting, now off by
+      default
+- [x] Pages rendered in unit tests with made-up media, light and dark (PageScreenshotTest)
+- [ ] Verified on a phone and a tablet
+- [ ] Translate the new texts
+
+Status: in progress (2026-12-25).
