@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -19,10 +20,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -577,7 +581,17 @@ fun NavigationRoot(
                             fontWeight =
                                 if (item.isSelected()) FontWeight.ExtraBold
                                 else FontWeight.SemiBold,
-                            maxLines = 1,
+                            // The rail is narrow, "On this tablet" needs a second line there.
+                            modifier =
+                                if (customNavSuiteType == NavigationSuiteType.NavigationRail) {
+                                    Modifier.widthIn(max = 72.dp)
+                                } else {
+                                    Modifier
+                                },
+                            textAlign = TextAlign.Center,
+                            maxLines =
+                                if (customNavSuiteType == NavigationSuiteType.NavigationRail) 2
+                                else 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     },

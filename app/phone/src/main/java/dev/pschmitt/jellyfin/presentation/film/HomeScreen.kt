@@ -305,34 +305,38 @@ internal fun HomeScreenLayout(
                     ),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
             ) {
-                if (hero != null) {
-                    item(key = "hero") {
-                        WatchHero(
-                            item = hero,
-                            download = heroDownload,
-                            imageHeight = heroImageHeight,
-                            itemsPadding = itemsPadding,
-                            onPlayClick = { onPlayClick(hero) },
-                            onItemClick = { onAction(HomeAction.OnItemClick(hero)) },
-                            onDownloadClick = onHeroDownloadClick,
-                        )
-                    }
-                }
-                if (state.error != null) {
-                    item(key = "error") {
-                        ConnectionNotice(
-                            message = state.error?.message,
-                            onRetryClick = { onAction(HomeAction.OnRetryClick) },
-                            onOfflineClick = { onAction(HomeAction.OnEnableOfflineMode) },
-                            modifier = Modifier.padding(itemsPadding),
-                        )
-                    }
-                } else if (hero == null && !state.isLoading) {
-                    item(key = "empty") {
-                        WatchEmptyHero(
-                            onFindClick = onFindClick,
-                            modifier = Modifier.padding(itemsPadding),
-                        )
+                // Always there, even while it is still empty: the list holds on to its first row,
+                // so
+                // without this one everything that loads later would end up above the screen.
+                item(key = "top") {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 1.dp),
+                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
+                    ) {
+                        if (hero != null) {
+                            WatchHero(
+                                item = hero,
+                                download = heroDownload,
+                                imageHeight = heroImageHeight,
+                                itemsPadding = itemsPadding,
+                                onPlayClick = { onPlayClick(hero) },
+                                onItemClick = { onAction(HomeAction.OnItemClick(hero)) },
+                                onDownloadClick = onHeroDownloadClick,
+                            )
+                        }
+                        if (state.error != null) {
+                            ConnectionNotice(
+                                message = state.error?.message,
+                                onRetryClick = { onAction(HomeAction.OnRetryClick) },
+                                onOfflineClick = { onAction(HomeAction.OnEnableOfflineMode) },
+                                modifier = Modifier.padding(itemsPadding),
+                            )
+                        } else if (hero == null && !state.isLoading) {
+                            WatchEmptyHero(
+                                onFindClick = onFindClick,
+                                modifier = Modifier.padding(itemsPadding),
+                            )
+                        }
                     }
                 }
                 if (alsoStarted.isNotEmpty()) {

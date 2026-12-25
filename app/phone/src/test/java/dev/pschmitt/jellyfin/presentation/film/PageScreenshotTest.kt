@@ -12,10 +12,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -139,6 +143,24 @@ class PageScreenshotTest {
         )
 
     @Test fun watch() = shoot("watch") { Watch(watch) }
+
+    @Test
+    fun watchStaysAtTheTopWhileLoading() {
+        var state by
+            androidx.compose.runtime.mutableStateOf(
+                HomeState(isLoading = true, sectionOrder = watch.sectionOrder)
+            )
+        compose.setContent {
+            CompositionLocalProvider(LocalOfflineMode provides false) {
+                JollyfinTheme(darkTheme = true) { Watch(state) }
+            }
+        }
+        compose.waitForIdle()
+        state = watch.copy(resumeSection = null, nextUpSection = null, isLoading = true)
+        compose.waitForIdle()
+        state = watch
+        compose.onNodeWithText("Sintel").assertIsDisplayed()
+    }
 
     @Test
     fun watchEpisode() =
