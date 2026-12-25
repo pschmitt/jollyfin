@@ -212,12 +212,13 @@ constructor(
                     )
                 } catch (e: Exception) {
                     Timber.e(e)
-                    Toast.makeText(application, e.localizedMessage, Toast.LENGTH_LONG).show()
                     null
                 }
 
             if (startItem == null) {
                 Timber.e("No start item, stopping player initialization")
+                Toast.makeText(application, R.string.player_cannot_start, Toast.LENGTH_LONG).show()
+                eventsChannel.send(PlayerEvents.NavigateBack)
                 return@launch
             }
 

@@ -243,12 +243,11 @@ internal constructor(
 
         // A downloaded item plays its local file anyway (selectPlayableMediaSource prefers it), so
         // skip the server's PlaybackInfo round trip - unless a specific source was picked, since
-        // that index refers to the combined server+local list.
+        // that index refers to the combined server+local list. An unfinished download has to be
+        // streamed.
         val localSources =
             if (mediaSourceIndex == null) {
-                offlineRepository.getMediaSources(id, true).filter {
-                    it.type == JollyfinSourceType.LOCAL
-                }
+                offlineRepository.getMediaSources(id, true).filter { it.isPlayableOffline() }
             } else {
                 emptyList()
             }
@@ -327,9 +326,7 @@ internal fun selectPlayableMediaSource(
     mediaSources: List<JollyfinSource>,
     mediaSourceIndex: Int?,
 ): JollyfinSource {
-    val localSource = mediaSources.firstOrNull {
-        it.type == JollyfinSourceType.LOCAL && it.isPlayable()
-    }
+    val localSource = mediaSources.firstOrNull { it.isPlayableOffline() }
     val remoteSource = mediaSources.firstOrNull {
         it.type == JollyfinSourceType.REMOTE && it.isPlayable()
     }
@@ -343,6 +340,9 @@ internal fun selectPlayableMediaSource(
         localSource ?: remoteSource ?: error("No playable media source")
     }
 }
+
+internal fun JollyfinSource.isPlayableOffline(): Boolean =
+    type == JollyfinSourceType.LOCAL && isPlayable()
 
 private fun JollyfinSource.isPlayable(): Boolean =
     when (type) {
