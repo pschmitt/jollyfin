@@ -261,7 +261,7 @@ class JellyfinRepositoryImpl(
                     userId = jellyfinApi.userId!!,
                     limit = 12,
                     includeItemTypes = listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE),
-                    fields = listOf(ItemFields.PROVIDER_IDS),
+                    fields = DOWNLOADABLE_FIELDS,
                 )
                 .content
                 .items
@@ -306,6 +306,7 @@ class JellyfinRepositoryImpl(
                     userId = jellyfinApi.userId!!,
                     limit = 24,
                     seriesId = seriesId,
+                    fields = DOWNLOADABLE_FIELDS,
                     enableResumable = false,
                 )
                 .content
@@ -681,5 +682,21 @@ class JellyfinRepositoryImpl(
                 data = data,
             )
         }
+    }
+
+    private companion object {
+        /**
+         * For lists whose items can be downloaded right away: whether the server allows it, the
+         * files, and what is stored with a download. The server leaves all of these out by default.
+         */
+        val DOWNLOADABLE_FIELDS =
+            listOf(
+                ItemFields.PROVIDER_IDS,
+                ItemFields.CAN_DOWNLOAD,
+                ItemFields.MEDIA_SOURCES,
+                ItemFields.OVERVIEW,
+                ItemFields.CHAPTERS,
+                ItemFields.TRICKPLAY,
+            )
     }
 }
