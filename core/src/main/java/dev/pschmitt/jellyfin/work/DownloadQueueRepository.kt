@@ -138,7 +138,13 @@ class DownloadQueueRepository @Inject constructor() {
         anyNetwork.update { it - sourceId }
     }
 
-    fun updateProgress(sourceId: String, value: DownloadProgress) = setProgress(sourceId, value)
+    /**
+     * What the transfer reports. A cancelled one can still report once before it stops, which must
+     * not replace the paused status: its request is gone by then.
+     */
+    fun updateProgress(sourceId: String, value: DownloadProgress) {
+        progress.update { if (sourceId in requests) it + (sourceId to value) else it }
+    }
 
     fun progressFlow(sourceId: String): Flow<DownloadProgress> = progress.map {
         it[sourceId] ?: DownloadProgress(status = DownloadManager.STATUS_PAUSED)
