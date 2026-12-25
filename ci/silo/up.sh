@@ -21,6 +21,12 @@ add_series() {
   done
 }
 
+# Silo hands out subtitles only to those who are signed in, and a missing one can stop playback.
+add_subtitle() {
+  printf '1\n00:00:01,000 --> 00:00:50,000\nSubtitle from the server\n' \
+    >"$media/movies/Sintel (2010)/Sintel (2010).en.srt"
+}
+
 wait_for_server() {
   for _ in $(seq 60); do
     curl -fsS -m 3 -o /dev/null "$COMPAT/System/Info/Public" 2>/dev/null && return
@@ -58,6 +64,7 @@ main() {
   export SILO_SECRET_KEY
 
   add_series
+  add_subtitle
   docker compose -f "$here/docker-compose.yml" up --detach
   wait_for_server
 

@@ -1,5 +1,6 @@
 package dev.pschmitt.jellyfin
 
+import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -54,6 +55,22 @@ class PlaybackJourneyTest : JourneyTest() {
     }
 
     @Test fun step3_playAndSeek() = journey { playFromWatch("player") }
+
+    @Test
+    fun step3_playWithMpv() = journey {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferences =
+            context.getSharedPreferences(
+                "${context.packageName}_preferences",
+                Context.MODE_PRIVATE,
+            )
+        preferences.edit().putString("pref_player_backend", "mpv").commit()
+        try {
+            playFromWatch("player-mpv")
+        } finally {
+            preferences.edit().remove("pref_player_backend").commit()
+        }
+    }
 
     @Test fun step4_playDownloaded() = journey { playFromWatch("player-downloaded") }
 

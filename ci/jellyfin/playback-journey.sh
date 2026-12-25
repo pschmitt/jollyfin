@@ -45,6 +45,9 @@ stream() {
   start_sintel 10
   step step3_playAndSeek
   expect_progress "progress of the second play"
+  start_sintel 10
+  step step3_playWithMpv
+  expect_progress "progress with mpv"
 }
 
 downloaded() {
