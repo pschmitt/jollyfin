@@ -22,6 +22,9 @@ abstract class JourneyTest {
 
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
+    protected val device: UiDevice =
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+
     protected fun openSignIn() {
         click("Continue") { text("Continue") }
         click("the add server button") { compose.onAllNodesWithTag("e2e-add-server-fab") }
@@ -58,7 +61,6 @@ abstract class JourneyTest {
 
     // Without a keyboard, Back would leave the page instead.
     protected fun dismissKeyboard() {
-        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
         repeat(20) {
             if ("mInputShown=true" in device.executeShellCommand("dumpsys input_method")) {
                 // It may still be sliding in.
@@ -99,6 +101,27 @@ abstract class JourneyTest {
 
     protected fun waitUntilGone(name: String, nodes: () -> SemanticsNodeInteractionCollection) =
         compose.waitUntil("$name is gone", 30_000) { !isShown(nodes()) }
+
+    protected fun press(key: String) {
+        device.executeShellCommand("cmd media_session dispatch $key")
+        Thread.sleep(1_000)
+    }
+
+    protected fun waitForPlayer(what: String, condition: (Long?) -> Boolean) {
+        val end = System.currentTimeMillis() + 30_000
+        while (System.currentTimeMillis() < end) {
+            if (condition(playerPosition())) return
+            Thread.sleep(500)
+        }
+        throw AssertionError("The player is not $what; at ${playerPosition()}")
+    }
+
+    /** Where our media session last said it is, or null while it isn't playing. */
+    protected fun playerPosition(): Long? =
+        device
+            .executeShellCommand("dumpsys media_session")
+            .let { Regex("state=(?:PLAYING\\()?3\\)?, position=(\\d+)").find(it) }
+            ?.let { it.groupValues[1].toLong() }
 
     protected fun capture(name: String) {
         // Pictures fade in after everything else is there.

@@ -1,0 +1,172 @@
+package dev.pschmitt.jellyfin
+
+import android.app.Activity
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The player and its media session while videos are opened and closed quickly, with the screen off,
+ * from Home and in picture-in-picture. Needs the app to be signed in: run it with
+ * `ci/jellyfin/playback-journey.sh background`.
+ */
+@RunWith(AndroidJUnit4::class)
+class BackgroundPlaybackJourneyTest : JourneyTest() {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context: Context = instrumentation.targetContext
+    private val films =
+        checkNotNull(InstrumentationRegistry.getArguments().getString("films")).split(",")
+
+    @Test
+    fun quickReopening() = journey {
+        open(films[0])
+        waitForPlayer("playing") { it != null }
+        repeat(20) { round ->
+            // The new player starts before Android has got rid of the old one, or shortly after.
+            val pause = (round % 5) * 150L
+            if (round % 2 == 0) {
+                instrumentation.runOnMainSync { player()?.finish() }
+            } else {
+                device.pressBack()
+            }
+            Thread.sleep(pause)
+            open(films[round % 2])
+            Thread.sleep(pause * 2)
+        }
+        checkPlayback()
+    }
+
+    @Test
+    fun switchingFilms() = journey {
+        open(films[0])
+        checkPlayback()
+        // In the player that is there.
+        open(films[1])
+        Thread.sleep(3_000)
+        checkPlayback()
+        // In a new one that starts while the old one still has to stop.
+        instrumentation.runOnMainSync {
+            player()?.finish()
+            context.startActivity(intentFor(films[0]))
+        }
+        Thread.sleep(3_000)
+        checkPlayback()
+    }
+
+    @Test
+    fun screenOff() = journey {
+        open(films[0])
+        waitForPlayer("playing") { it != null }
+        device.sleep()
+        try {
+            repeat(4) {
+                Thread.sleep(15_000)
+                assertTrue("playing with the screen off", playerPosition() != null)
+                // Keeps the short trailer from ending, and shows that the controls work.
+                repeat(4) { press("rewind") }
+            }
+            checkNotification()
+        } finally {
+            device.wakeUp()
+            device.executeShellCommand("wm dismiss-keyguard")
+        }
+        Thread.sleep(3_000)
+        checkPlayback()
+    }
+
+    @Test
+    fun homeAndBack() = journey {
+        setPictureInPicture(false)
+        open(films[0])
+        waitForPlayer("playing") { it != null }
+        repeat(3) {
+            device.pressHome()
+            waitForPlayer("stopped") { it == null }
+            // What tapping the notification or the app in the overview does.
+            context.startActivity(
+                Intent(context, PlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+            waitForPlayer("playing again") { it != null }
+        }
+        checkPlayback()
+    }
+
+    @Test
+    fun pictureInPicture() = journey {
+        setPictureInPicture(true)
+        open(films[0])
+        waitForPlayer("playing") { it != null }
+        Thread.sleep(2_000)
+        device.pressHome()
+        Thread.sleep(3_000)
+        var small = false
+        instrumentation.runOnMainSync { small = player()?.isInPictureInPictureMode == true }
+        assertTrue("in picture-in-picture", small)
+        assertTrue("playing in picture-in-picture", playerPosition() != null)
+        checkNotification()
+        captureE2eScreenshot("picture-in-picture")
+        open(films[1])
+        Thread.sleep(3_000)
+        checkPlayback()
+    }
+
+    private fun setPictureInPicture(enabled: Boolean) {
+        context
+            .getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
+            .edit()
+            .putBoolean("pref_player_picture_in_picture_gesture", enabled)
+            .commit()
+    }
+
+    private fun intentFor(film: String) =
+        Intent(context, PlayerActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra("itemId", film)
+            .putExtra("itemKind", "Movie")
+            .putExtra("startFromBeginning", true)
+
+    private fun open(film: String) = context.startActivity(intentFor(film))
+
+    /** The last player that isn't on its way out. Only on the main thread. */
+    private fun player(): Activity? =
+        listOf(Stage.RESUMED, Stage.PAUSED, Stage.STARTED, Stage.CREATED)
+            .flatMap { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(it) }
+            .firstOrNull { it is PlayerActivity && !it.isFinishing }
+
+    private fun checkPlayback() {
+        waitForPlayer("playing") { it != null }
+        checkNotification()
+        pressInNotification("Pause")
+        waitForPlayer("paused") { it == null }
+        pressInNotification("Play")
+        waitForPlayer("playing again") { it != null }
+    }
+
+    private fun checkNotification() = assertEquals("notifications", 1, playerNotifications().size)
+
+    private fun pressInNotification(title: String) {
+        compose.waitUntil("$title is in the notification", 15_000) { action(title) != null }
+        checkNotNull(action(title)).actionIntent.send()
+    }
+
+    private fun action(title: String): Notification.Action? =
+        playerNotifications().firstOrNull()?.actions?.firstOrNull {
+            it.title.toString().equals(title, ignoreCase = true)
+        }
+
+    private fun playerNotifications(): List<Notification> =
+        context
+            .getSystemService(NotificationManager::class.java)
+            .activeNotifications
+            .map { it.notification }
+            .filter { it.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) }
+}

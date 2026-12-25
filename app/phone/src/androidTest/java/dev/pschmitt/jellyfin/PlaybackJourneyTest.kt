@@ -6,7 +6,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.UiDevice
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
@@ -22,8 +21,6 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class PlaybackJourneyTest : JourneyTest() {
-    private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-
     @Test
     fun step1_quickConnect() = journey {
         openSignIn()
@@ -133,27 +130,6 @@ class PlaybackJourneyTest : JourneyTest() {
         // The last report goes out after the player is gone.
         Thread.sleep(3_000)
     }
-
-    private fun press(key: String) {
-        device.executeShellCommand("cmd media_session dispatch $key")
-        Thread.sleep(1_000)
-    }
-
-    private fun waitForPlayer(what: String, condition: (Long?) -> Boolean) {
-        val end = System.currentTimeMillis() + 30_000
-        while (System.currentTimeMillis() < end) {
-            if (condition(playerPosition())) return
-            Thread.sleep(500)
-        }
-        throw AssertionError("The player is not $what; at ${playerPosition()}")
-    }
-
-    /** Where our media session last said it is, or null while it isn't playing. */
-    private fun playerPosition(): Long? =
-        device
-            .executeShellCommand("dumpsys media_session")
-            .let { Regex("state=(?:PLAYING\\()?3\\)?, position=(\\d+)").find(it) }
-            ?.let { it.groupValues[1].toLong() }
 
     private fun shownTexts(): List<String> =
         runCatching {

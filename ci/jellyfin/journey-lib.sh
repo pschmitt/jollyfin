@@ -4,7 +4,7 @@
 
 FIXTURE=http://127.0.0.1:8096
 APP=dev.pschmitt.jollyfin.debug
-RUNNER="$APP.test/androidx.test.runner.AndroidJUnitRunner"
+RUNNER="$APP.test/dev.pschmitt.jellyfin.QuietTestRunner"
 CLIENT='MediaBrowser Client="ci", Device="ci", DeviceId="ci", Version="1"'
 
 # The emulator reaches the server at the server's own address, through the given port of the host.
@@ -24,8 +24,12 @@ sign_in() {
     -d '{"Username": "admin", "Pw": "adminpass123"}')
   auth="Authorization: $CLIENT, Token=\"$(jq -r .AccessToken <<<"$login")\""
   user=$(jq -r .User.Id <<<"$login")
-  sintel=$(curl -fsS "$FIXTURE/Items?userId=$user&recursive=true&includeItemTypes=Movie&searchTerm=Sintel" \
-    -H "$auth" | jq -r '.Items[0].Id')
+  sintel=$(film_id Sintel)
+}
+
+film_id() {
+  curl -fsS "$FIXTURE/Items?userId=$user&recursive=true&includeItemTypes=Movie&searchTerm=$1" \
+    -H "$auth" | jq -r '.Items[0].Id'
 }
 
 # Has the fixture's admin stop so many seconds into Sintel, so that Watch has a started title.
@@ -40,11 +44,13 @@ sintel_position() {
     jq '.PlaybackPositionTicks / 10000000 | floor'
 }
 
+# usage: run_step CLASS METHOD [-e KEY VALUE]...
 run_step() {
-  local output
+  local output class=$1 method=$2
 
-  echo "== $1#$2" >&2
-  output=$(adb shell am instrument -w -e class "dev.pschmitt.jellyfin.$1#$2" "$RUNNER")
+  shift 2
+  echo "== $class#$method" >&2
+  output=$(adb shell am instrument -w "$@" -e class "dev.pschmitt.jellyfin.$class#$method" "$RUNNER")
   echo "$output"
   # am instrument itself succeeds even if the test fails.
   grep -q '^OK (1 test)' <<<"$output"

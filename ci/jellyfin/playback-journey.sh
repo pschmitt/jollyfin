@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Runs PlaybackJourneyTest in the connected emulator and checks what the server knows afterwards.
 #
-# usage: playback-journey.sh stream|downloaded SCREENSHOT_DIR
+# usage: playback-journey.sh stream|background|downloaded SCREENSHOT_DIR
 #
-# "stream" needs a freshly installed app and signs in; "downloaded" goes on where
+# "stream" needs a freshly installed app and signs in, "background" needs one that is signed in and
+# plays with the screen off, from Home and in picture-in-picture; "downloaded" goes on where
 # offline-journey.sh ended, with Sintel on the phone. Every step runs, even after a failed one.
 set -euo pipefail
 
@@ -50,6 +51,16 @@ stream() {
   expect_progress "progress with mpv"
 }
 
+background() {
+  local films
+  films="$sintel,$(film_id Bunny)"
+
+  for method in quickReopening switchingFilms screenOff homeAndBack pictureInPicture; do
+    adb shell am force-stop "$APP"
+    run_step BackgroundPlaybackJourneyTest "$method" -e films "$films" || failed+=("$method")
+  done
+}
+
 downloaded() {
   start_sintel 10
   step step4_playDownloaded
@@ -67,6 +78,7 @@ main() {
   server_up
   case $1 in
     stream) stream ;;
+    background) background ;;
     downloaded) downloaded ;;
     *) return 2 ;;
   esac

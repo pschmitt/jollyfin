@@ -11,6 +11,7 @@ main() {
   local out=$1 rc=0
 
   "$here/playback-journey.sh" stream "$out/stream" || rc=1
+  "$here/playback-journey.sh" background "$out/background" || rc=1
   # The next one signs in again, with the password.
   adb shell pm clear "$APP"
   adb shell pm grant "$APP" android.permission.POST_NOTIFICATIONS
