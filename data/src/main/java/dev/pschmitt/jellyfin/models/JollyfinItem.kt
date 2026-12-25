@@ -105,8 +105,15 @@ fun JollyfinItem.tmdbIdOrNull(): Int? =
  * deletion" badge on the Downloads screen/episode detail page, so both always agree.
  */
 fun JollyfinEpisode.isMarkedForAutoDeletion(thresholdHours: Int): Boolean {
-    val localSource = sources.firstOrNull { it.type == JollyfinSourceType.LOCAL } ?: return false
-    if (localSource.excludeFromAutoDelete) return false
-    val watchedAt = lastPlayedDate ?: return false
-    return played && watchedAt.isBefore(LocalDateTime.now().minusHours(thresholdHours.toLong()))
+    return autoDeletionDue(thresholdHours)?.isBefore(LocalDateTime.now()) == true
+}
+
+/**
+ * When [isMarkedForAutoDeletion] turns true for this downloaded episode, or null if it never does:
+ * not watched, not downloaded, or kept by the user.
+ */
+fun JollyfinEpisode.autoDeletionDue(thresholdHours: Int): LocalDateTime? {
+    val localSource = sources.firstOrNull { it.type == JollyfinSourceType.LOCAL } ?: return null
+    if (!played || localSource.excludeFromAutoDelete) return null
+    return lastPlayedDate?.plusHours(thresholdHours.toLong())
 }

@@ -199,6 +199,7 @@ fun List<JollyfinEpisodeDto>.toJollyfinEpisodes(
             runtimeTicks = dto.runtimeTicks,
             playbackPositionTicks = userData.playbackPositionTicks,
             premiereDate = dto.premiereDate,
+            lastPlayedDate = userData.lastPlayedDate,
             seriesId = dto.seriesId,
             seriesName = dto.seriesName,
             seasonId = dto.seasonId,

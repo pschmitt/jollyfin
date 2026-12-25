@@ -70,6 +70,8 @@ interface JellyfinRepository {
 
     suspend fun getSearchItems(query: String): List<JollyfinItem>
 
+    suspend fun searchPeople(query: String): List<JollyfinPerson>
+
     suspend fun getSuggestions(): List<JollyfinItem>
 
     suspend fun getResumeItems(): List<JollyfinItem>

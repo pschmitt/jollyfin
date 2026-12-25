@@ -232,6 +232,15 @@ class JellyfinRepositoryImpl(
                 .mapNotNull { it.toJollyfinItem(this@JellyfinRepositoryImpl, database) }
         }
 
+    override suspend fun searchPeople(query: String): List<JollyfinPerson> =
+        withContext(Dispatchers.IO) {
+            jellyfinApi.personApi
+                .getPersons(searchTerm = query, limit = 10, userId = jellyfinApi.userId!!)
+                .content
+                .items
+                .map { it.toJollyfinPerson(this@JellyfinRepositoryImpl) }
+        }
+
     override suspend fun getSuggestions(): List<JollyfinItem> =
         withContext(Dispatchers.IO) {
             jellyfinApi.suggestionsApi

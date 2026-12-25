@@ -163,6 +163,9 @@ class JellyfinRepositoryOfflineImpl(
         }
     }
 
+    // People aren't stored with downloads.
+    override suspend fun searchPeople(query: String): List<JollyfinPerson> = emptyList()
+
     override suspend fun getSuggestions(): List<JollyfinItem> {
         return emptyList()
     }
