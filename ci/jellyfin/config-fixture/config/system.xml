@@ -31,7 +31,7 @@
   </SortRemoveWords>
   <MinResumePct>5</MinResumePct>
   <MaxResumePct>90</MaxResumePct>
-  <MinResumeDurationSeconds>300</MinResumeDurationSeconds>
+  <MinResumeDurationSeconds>0</MinResumeDurationSeconds>
   <MinAudiobookResume>5</MinAudiobookResume>
   <MaxAudiobookResume>5</MaxAudiobookResume>
   <InactiveSessionThreshold>0</InactiveSessionThreshold>
