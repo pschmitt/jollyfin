@@ -52,4 +52,35 @@ class NavigationBarOrderTest {
             ),
         )
     }
+
+    @Test
+    fun browseTabsAreHiddenUnlessChosenOrArranged() {
+        val natural = listOf("home", "find", "media", "library:1", "downloads", "calendar")
+        assertEquals(
+            setOf("media", "library:1", "calendar"),
+            effectiveNavigationBarHidden(natural, hidden = emptyList(), optedIn = emptyList()),
+        )
+        assertEquals(
+            setOf("library:1"),
+            effectiveNavigationBarHidden(
+                natural,
+                hidden = emptyList(),
+                optedIn = listOf("media"),
+                arranged = listOf("home", "downloads", "calendar"),
+            ),
+        )
+    }
+
+    @Test
+    fun arrangingDoesNotBringBackWhatTheUserHid() {
+        assertEquals(
+            setOf("media", "webui:sonarr"),
+            effectiveNavigationBarHidden(
+                natural = listOf("home", "media", "webui:sonarr"),
+                hidden = listOf("media"),
+                optedIn = emptyList(),
+                arranged = listOf("media", "webui:sonarr", "home"),
+            ),
+        )
+    }
 }
