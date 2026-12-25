@@ -5,6 +5,8 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import android.util.Log
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -190,7 +192,21 @@ class BackgroundPlaybackJourneyTest : JourneyTest() {
         waitForPlayer("playing again") { it != null }
     }
 
-    private fun checkNotification() = assertEquals("notifications", 1, playerNotifications().size)
+    /** Android shows it some time after the player has started, and must not add or drop one. */
+    private fun checkNotification() {
+        val start = SystemClock.elapsedRealtime()
+        while (playerNotifications().size != 1) {
+            val waited = SystemClock.elapsedRealtime() - start
+            if (waited > 15_000) {
+                Log.i(TAG, "notification missing after $waited ms")
+                throw AssertionError("${playerNotifications().size} notifications after $waited ms")
+            }
+            Thread.sleep(50)
+        }
+        Log.i(TAG, "notification after ${SystemClock.elapsedRealtime() - start} ms")
+        Thread.sleep(2_000)
+        assertEquals("notifications 2 s later", 1, playerNotifications().size)
+    }
 
     private fun pressInNotification(title: String) {
         compose.waitUntil("$title is in the notification", 15_000) { action(title) != null }
@@ -208,4 +224,8 @@ class BackgroundPlaybackJourneyTest : JourneyTest() {
             .activeNotifications
             .map { it.notification }
             .filter { it.extras.containsKey(Notification.EXTRA_MEDIA_SESSION) }
+
+    private companion object {
+        const val TAG = "BackgroundJourney"
+    }
 }
