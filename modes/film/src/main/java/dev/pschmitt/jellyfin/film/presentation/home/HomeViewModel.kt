@@ -37,6 +37,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -56,6 +57,8 @@ constructor(
     // Like the repository, fixed for as long as this instance lives.
     private val offline = appPreferences.getValue(appPreferences.offlineMode)
 
+    // Loading runs next to the queue updates. Only update {} keeps both from undoing each other,
+    // which once left the page loading for good.
     private val _state = MutableStateFlow(HomeState())
     val state = _state.asStateFlow()
 
@@ -78,20 +81,18 @@ constructor(
 
         viewModelScope.launch {
             queueStatusRepository.getQueueSnapshotFlow().collectLatest { snapshot ->
-                _state.value =
-                    _state.value.copy(
-                        activeDownloads =
-                            snapshot.entries
-                                .filter { it.status.status in ACTIVE_QUEUE_STATUSES }
-                                .clusterSeasonsForDisplay()
-                    )
+                val activeDownloads =
+                    snapshot.entries
+                        .filter { it.status.status in ACTIVE_QUEUE_STATUSES }
+                        .clusterSeasonsForDisplay()
+                _state.update { it.copy(activeDownloads = activeDownloads) }
             }
         }
     }
 
     private fun applySnapshot(snapshot: HomeSnapshot) {
-        _state.value =
-            _state.value.copy(
+        _state.update {
+            it.copy(
                 suggestionsSection = snapshot.suggestionsSection,
                 resumeSection = snapshot.resumeSection,
                 nextUpSection = snapshot.nextUpSection,
@@ -100,6 +101,7 @@ constructor(
                 discoverSections = snapshot.discoverSections,
                 pvrServiceIcons = snapshot.pvrServiceIcons,
             )
+        }
         recomputeSectionOrder()
     }
 
@@ -109,7 +111,7 @@ constructor(
         Timber.i("Loading data")
         freshness.started(SystemClock.elapsedRealtime())
         viewModelScope.launch(Dispatchers.Default) {
-            _state.emit(_state.value.copy(isLoading = true, error = null))
+            _state.update { it.copy(isLoading = true, error = null) }
             try {
                 // Home's pull-to-refresh must refresh the PVR queue as well as Jellyfin content;
                 // otherwise a newly grabbed Radarr/Sonarr item remains invisible until the
@@ -136,9 +138,9 @@ constructor(
                 recomputeSectionOrder()
                 cacheSnapshot()
             } catch (e: Exception) {
-                _state.emit(_state.value.copy(error = e))
+                _state.update { it.copy(error = e) }
             }
-            _state.emit(_state.value.copy(isLoading = false))
+            _state.update { it.copy(isLoading = false) }
         }
     }
 
@@ -224,13 +226,14 @@ constructor(
                 .filterNot { it in hidden }
         val persisted =
             homeSectionOrderFromString(appPreferences.getValue(appPreferences.homeSectionOrder))
-        _state.value = current.copy(sectionOrder = resolveHomeSectionOrder(natural, persisted))
+        val order = resolveHomeSectionOrder(natural, persisted)
+        _state.update { it.copy(sectionOrder = order) }
     }
 
     private suspend fun loadServerName(serverId: String) {
         val server = database.get(serverId)
         if (server != null) {
-            _state.emit(_state.value.copy(server = server))
+            _state.update { it.copy(server = server) }
         }
     }
 
@@ -275,7 +278,7 @@ constructor(
     private suspend fun loadSuggestions() {
         Timber.i("Loading suggestions")
         if (!appPreferences.getValue(appPreferences.homeSuggestions)) {
-            _state.emit(_state.value.copy(suggestionsSection = null))
+            _state.update { it.copy(suggestionsSection = null) }
             return
         }
 
@@ -288,13 +291,13 @@ constructor(
                 HomeItem.Suggestions(id = uuidSuggestions, items = items)
             }
 
-        _state.emit(_state.value.copy(suggestionsSection = section))
+        _state.update { it.copy(suggestionsSection = section) }
     }
 
     private suspend fun loadResumeItems() {
         Timber.i("Loading resume items")
         if (!appPreferences.getValue(appPreferences.homeContinueWatching)) {
-            _state.emit(_state.value.copy(resumeSection = null))
+            _state.update { it.copy(resumeSection = null) }
             return
         }
 
@@ -309,13 +312,13 @@ constructor(
                 )
             }
 
-        _state.emit(_state.value.copy(resumeSection = section))
+        _state.update { it.copy(resumeSection = section) }
     }
 
     private suspend fun loadNextUpItems() {
         Timber.i("Loading next up items")
         if (!appPreferences.getValue(appPreferences.homeNextUp)) {
-            _state.emit(_state.value.copy(nextUpSection = null))
+            _state.update { it.copy(nextUpSection = null) }
             return
         }
 
@@ -328,13 +331,13 @@ constructor(
                 HomeItem.Section(HomeSection(uuidNextUp, uiTextNextUp, nextUpItems))
             }
 
-        _state.emit(_state.value.copy(nextUpSection = section))
+        _state.update { it.copy(nextUpSection = section) }
     }
 
     private suspend fun loadFavoritesItems() {
         Timber.i("Loading favorites")
         if (!appPreferences.getValue(appPreferences.homeFavorites)) {
-            _state.emit(_state.value.copy(favoritesSection = null))
+            _state.update { it.copy(favoritesSection = null) }
             return
         }
 
@@ -347,7 +350,7 @@ constructor(
                 HomeItem.Section(HomeSection(uuidFavorites, uiTextFavorites, favoriteItems))
             }
 
-        _state.emit(_state.value.copy(favoritesSection = section))
+        _state.update { it.copy(favoritesSection = section) }
     }
 
     private suspend fun loadViews() {
@@ -368,7 +371,7 @@ constructor(
                 emptyList()
             }
 
-        _state.emit(_state.value.copy(views = items))
+        _state.update { it.copy(views = items) }
     }
 
     /**
@@ -381,7 +384,7 @@ constructor(
             !appPreferences.getValue(appPreferences.homeDiscover) ||
                 !pvrConfiguration.isSeerrConfigured()
         ) {
-            _state.emit(_state.value.copy(discoverSections = emptyList()))
+            _state.update { it.copy(discoverSections = emptyList()) }
             return
         }
 
@@ -405,7 +408,7 @@ constructor(
             }
         }
 
-        _state.emit(_state.value.copy(discoverSections = sections))
+        _state.update { it.copy(discoverSections = sections) }
     }
 
     // This row shows Sonarr/Radarr's own download-queue data - i.e. whatever download client
@@ -416,7 +419,7 @@ constructor(
         val hasQueueSource =
             pvrConfiguration.isSonarrConfigured() || pvrConfiguration.isRadarrConfigured()
         val icons = if (hasQueueSource) listOf(CoreR.drawable.ic_transmission) else emptyList()
-        _state.emit(_state.value.copy(pvrServiceIcons = icons))
+        _state.update { it.copy(pvrServiceIcons = icons) }
     }
 
     fun onAction(action: HomeAction) {
@@ -457,7 +460,7 @@ constructor(
         val key = reordered.removeAt(fromIndex)
         reordered.add(toIndex, key)
 
-        _state.value = _state.value.copy(sectionOrder = reordered)
+        _state.update { it.copy(sectionOrder = reordered) }
         appPreferences.setValue(
             appPreferences.homeSectionOrder,
             homeSectionOrderToString(reordered),
