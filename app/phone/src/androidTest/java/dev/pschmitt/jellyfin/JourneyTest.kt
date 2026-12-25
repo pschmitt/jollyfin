@@ -1,7 +1,10 @@
 package dev.pschmitt.jellyfin
 
 import android.content.Context
+import android.util.Log
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -9,8 +12,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -48,7 +51,6 @@ abstract class JourneyTest {
 
     protected fun openDownloads() {
         click("On this phone") { text("On this phone") }
-        // While it fades out, Watch can still take a tap meant for the list.
         waitUntilGone("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
     }
 
@@ -84,15 +86,35 @@ abstract class JourneyTest {
     protected fun click(name: String, nodes: () -> SemanticsNodeInteractionCollection) {
         waitFor(name, nodes = nodes)
         repeat(4) {
-            if (runCatching { nodes().onLast().performClick() }.isSuccess) {
+            val before = bounds(nodes)
+            if (runCatching { nodes().onLast().tap() }.isSuccess) {
                 // Pages crossfade for 300 ms.
                 Thread.sleep(500)
+                // Tells a tap that missed from one that did nothing.
+                Log.i("Journey", "tapped $name at $before, now ${bounds(nodes)}")
                 return
             }
             Thread.sleep(1_000)
         }
-        nodes().onLast().performClick()
+        nodes().onLast().tap()
     }
+
+    /**
+     * performClick() reads the position on this thread, using memory that the app's own reads on
+     * the UI thread overwrite. Now and then that sends the tap somewhere else.
+     */
+    private fun SemanticsNodeInteraction.tap() = performTouchInput {
+        // Kept for the click.
+        compose.runOnUiThread { visibleSize }
+        click()
+    }
+
+    private fun bounds(nodes: () -> SemanticsNodeInteractionCollection): String =
+        runCatching {
+                val found = nodes().fetchSemanticsNodes()
+                compose.runOnUiThread { found.map { it.boundsInRoot }.toString() }
+            }
+            .getOrDefault("unknown")
 
     protected fun isShown(nodes: SemanticsNodeInteractionCollection): Boolean =
         runCatching {
@@ -149,7 +171,10 @@ abstract class JourneyTest {
     protected fun dismissFullScreenHint() {
         val setting = "settings get secure immersive_mode_confirmations"
         if ("confirmed" in device.executeShellCommand(setting)) return
-        device.wait(Until.findObject(By.text("Got it")), 10_000)?.click()
+        val hint = device.wait(Until.findObject(By.text("Got it")), 10_000) ?: return
+        hint.click()
+        // A slow emulator needs a few seconds to take it away, and it still gets Back until then.
+        device.wait(Until.gone(By.text("Got it")), 15_000)
         Thread.sleep(1_000)
     }
 
