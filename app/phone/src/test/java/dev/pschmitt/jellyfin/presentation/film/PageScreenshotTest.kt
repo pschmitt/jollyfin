@@ -21,6 +21,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.ImageLoader
@@ -33,6 +34,7 @@ import coil3.request.SuccessResult
 import dev.pschmitt.jellyfin.core.R as CoreR
 import dev.pschmitt.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.pschmitt.jellyfin.core.presentation.dummy.dummyMovie
+import dev.pschmitt.jellyfin.film.presentation.calendar.CalendarState
 import dev.pschmitt.jellyfin.film.presentation.downloads.DownloadShowGroup
 import dev.pschmitt.jellyfin.film.presentation.downloads.DownloadsState
 import dev.pschmitt.jellyfin.film.presentation.home.HomeState
@@ -44,9 +46,14 @@ import dev.pschmitt.jellyfin.models.JollyfinImages
 import dev.pschmitt.jellyfin.models.JollyfinItem
 import dev.pschmitt.jellyfin.models.JollyfinPerson
 import dev.pschmitt.jellyfin.models.JollyfinSourceType
+import dev.pschmitt.jellyfin.models.PvrFailure
+import dev.pschmitt.jellyfin.models.PvrFetchError
+import dev.pschmitt.jellyfin.models.PvrSource
 import dev.pschmitt.jellyfin.models.UiText
 import dev.pschmitt.jellyfin.models.View
 import dev.pschmitt.jellyfin.presentation.film.components.HeroDownload
+import dev.pschmitt.jellyfin.presentation.settings.pvr.PvrServiceSection
+import dev.pschmitt.jellyfin.presentation.settings.pvr.PvrTestState
 import dev.pschmitt.jellyfin.presentation.theme.JollyfinTheme
 import dev.pschmitt.jellyfin.presentation.utils.LocalOfflineMode
 import dev.pschmitt.jellyfin.utils.DeviceStorageStats
@@ -56,6 +63,7 @@ import java.io.File
 import java.time.LocalDateTime
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -364,6 +372,97 @@ class PageScreenshotTest {
                         deviceStorages =
                             storage + DeviceStorageStats("/card", 128 * GB, 90 * GB, true)
                     )
+            )
+        }
+
+    // endregion
+    // region Sonarr and Radarr can't be read
+
+    private fun pvrErrors(vararg failures: Pair<PvrSource, PvrFailure>) =
+        failures.map { (source, failure) ->
+            PvrFetchError(source, failure.message(listOf(source.label)).orEmpty(), failure)
+        }
+
+    private val bothBehindSignIn =
+        pvrErrors(
+            PvrSource.SONARR to PvrFailure.SIGN_IN_PAGE,
+            PvrSource.RADARR to PvrFailure.SIGN_IN_PAGE,
+        )
+
+    @Test
+    fun downloadsSignInPage() {
+        shoot("on-this-phone-sign-in-page") {
+            DownloadsScreenLayout(
+                state = DownloadsState(deviceStorages = storage, pvrErrors = bothBehindSignIn),
+                onRefresh = { retries++ },
+            )
+        }
+        compose
+            .onNodeWithText(
+                "Sonarr and Radarr are behind a sign-in page, so Jollyfin can't read them."
+            )
+            .assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(1, retries)
+    }
+
+    private var retries = 0
+
+    @Test
+    fun downloadsTwoReasons() =
+        shoot("on-this-phone-two-reasons") {
+            DownloadsScreenLayout(
+                state =
+                    DownloadsState(
+                        deviceStorages = storage,
+                        pvrErrors =
+                            pvrErrors(
+                                PvrSource.SONARR to PvrFailure.SIGN_IN_PAGE,
+                                PvrSource.RADARR to PvrFailure.UNREACHABLE,
+                            ),
+                    )
+            )
+        }
+
+    @Test
+    fun calendarSignInPage() =
+        shoot("calendar-sign-in-page") {
+            CalendarScreenLayout(state = CalendarState(serviceErrors = bothBehindSignIn))
+        }
+
+    @Test
+    fun findSeerrSignInPage() =
+        shoot("find-sign-in-page") {
+            Find(
+                SearchState(
+                    query = "spring",
+                    items = listOf(spring),
+                    seerrError = PvrFailure.SIGN_IN_PAGE.message(listOf("Seerr")),
+                )
+            )
+        }
+
+    @Test
+    fun testConnectionSignInPage() =
+        shoot("test-connection-sign-in-page") {
+            PvrServiceSection(
+                nameRes = CoreR.string.integrations_sonarr,
+                logoRes = CoreR.drawable.ic_sonarr,
+                apiKeySettingsPath = "/settings/general",
+                enabled = true,
+                baseUrl = "https://sonarr.example.com",
+                apiKey = "",
+                storedApiKey = "",
+                httpHeaders = "",
+                basicAuthUsername = "",
+                basicAuthPassword = "",
+                testState =
+                    PvrTestState.Error(PvrFailure.SIGN_IN_PAGE.message(listOf("Sonarr")).orEmpty()),
+                onEnabledChanged = {},
+                onBaseUrlChanged = {},
+                onApiKeyChanged = {},
+                onTestConnectionClick = {},
+                onAdvancedSettingsChanged = { _, _, _ -> },
             )
         }
 

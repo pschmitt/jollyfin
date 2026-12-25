@@ -105,6 +105,7 @@ import dev.pschmitt.jellyfin.models.QueueItemStatus
 import dev.pschmitt.jellyfin.models.autoDeletionDue
 import dev.pschmitt.jellyfin.models.isDownloadBroken
 import dev.pschmitt.jellyfin.models.isDownloaded
+import dev.pschmitt.jellyfin.models.messages
 import dev.pschmitt.jellyfin.presentation.film.components.ButtonContent
 import dev.pschmitt.jellyfin.presentation.film.components.ClearDownloadsDialog
 import dev.pschmitt.jellyfin.presentation.film.components.Direction
@@ -807,7 +808,8 @@ internal fun DownloadsScreenLayout(
                             if (state.pvrErrors.isNotEmpty()) {
                                 item {
                                     PvrErrorBanner(
-                                        errors = state.pvrErrors,
+                                        messages = state.pvrErrors.messages(),
+                                        onRetry = onRefresh,
                                         modifier =
                                             Modifier.padding(
                                                 horizontal = MaterialTheme.spacings.default,

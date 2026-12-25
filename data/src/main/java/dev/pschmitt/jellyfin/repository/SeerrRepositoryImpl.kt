@@ -311,7 +311,7 @@ class SeerrRepositoryImpl(
             throw e
         } catch (e: Exception) {
             Timber.w(e, "Seerr action failed")
-            Result.failure(mapPvrSearchError("Seerr", e))
+            Result.failure(mapPvrError("Seerr", e))
         }
     }
 

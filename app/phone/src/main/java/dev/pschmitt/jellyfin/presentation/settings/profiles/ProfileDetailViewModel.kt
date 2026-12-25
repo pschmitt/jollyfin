@@ -15,6 +15,7 @@ import dev.pschmitt.jellyfin.models.UiText
 import dev.pschmitt.jellyfin.presentation.settings.pvr.PvrTestState
 import dev.pschmitt.jellyfin.pvr.PvrConfigResolver
 import dev.pschmitt.jellyfin.repository.JellyfinRepository
+import dev.pschmitt.jellyfin.repository.mapPvrError
 import dev.pschmitt.jellyfin.setup.domain.ProfileRepository
 import dev.pschmitt.jellyfin.setup.domain.SetupRepository
 import java.util.UUID
@@ -331,7 +332,7 @@ constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    PvrTestState.Error(e.message ?: e.toString())
+                    PvrTestState.Error(mapPvrError(service.label, e).message.orEmpty())
                 }
             updateSection(service) { it.copy(testState = result) }
         }

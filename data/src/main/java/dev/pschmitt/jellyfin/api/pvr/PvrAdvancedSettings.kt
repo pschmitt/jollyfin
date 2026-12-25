@@ -1,10 +1,10 @@
 package dev.pschmitt.jellyfin.api.pvr
 
 /** Services which share the configurable HTTP transport. */
-enum class PvrService {
-    SONARR,
-    RADARR,
-    SEERR,
+enum class PvrService(val label: String) {
+    SONARR("Sonarr"),
+    RADARR("Radarr"),
+    SEERR("Seerr"),
 }
 
 /** Optional reverse-proxy authentication and headers for a PVR service. */
