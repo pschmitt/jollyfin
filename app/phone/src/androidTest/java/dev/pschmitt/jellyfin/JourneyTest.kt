@@ -1,0 +1,112 @@
+package dev.pschmitt.jellyfin
+
+import androidx.compose.ui.test.SemanticsNodeInteractionCollection
+import androidx.compose.ui.test.isDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import org.junit.Rule
+
+/**
+ * What the journeys through the real app have in common. Run them with the scripts in ci/jellyfin.
+ */
+abstract class JourneyTest {
+    @get:Rule val anrDismissRule = AnrDismissRule()
+
+    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+
+    protected fun openSignIn() {
+        click("Continue") { text("Continue") }
+        click("the add server button") { compose.onAllNodesWithTag("e2e-add-server-fab") }
+        type("e2e-server-url", "http://127.0.0.1:8096")
+        dismissKeyboard()
+        click("Connect") { compose.onAllNodesWithTag("e2e-connect-button") }
+        click("the add user button") { compose.onAllNodesWithTag("e2e-add-user-fab") }
+    }
+
+    protected fun signIn() {
+        openSignIn()
+        type("e2e-username", "admin")
+        type("e2e-password", "adminpass123")
+        dismissKeyboard()
+        click("Log in") { compose.onAllNodesWithTag("e2e-login-button") }
+        waitFor("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
+    }
+
+    protected fun openDownloads() = click("On this phone") { text("On this phone") }
+
+    protected fun text(value: String) =
+        compose.onAllNodesWithText(value, substring = true, useUnmergedTree = true)
+
+    protected fun exactText(value: String) =
+        compose.onAllNodesWithText(value, useUnmergedTree = true)
+
+    protected fun description(value: String) =
+        compose.onAllNodesWithContentDescription(value, useUnmergedTree = true)
+
+    protected fun type(tag: String, value: String) {
+        waitFor(tag) { compose.onAllNodesWithTag(tag) }
+        compose.onAllNodesWithTag(tag).onFirst().performTextInput(value)
+    }
+
+    // Too early, before the keyboard is up, Back would leave the page instead.
+    protected fun dismissKeyboard() {
+        Thread.sleep(700)
+        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+    }
+
+    /** Clicks once the node is there; the last one, as the navigation bar comes after the page. */
+    protected fun click(name: String, nodes: () -> SemanticsNodeInteractionCollection) {
+        waitFor(name, nodes = nodes)
+        repeat(4) {
+            if (runCatching { nodes().onLast().performClick() }.isSuccess) {
+                // Pages crossfade for 300 ms.
+                Thread.sleep(500)
+                return
+            }
+            Thread.sleep(1_000)
+        }
+        nodes().onLast().performClick()
+    }
+
+    protected fun isShown(nodes: SemanticsNodeInteractionCollection): Boolean =
+        runCatching {
+                nodes.fetchSemanticsNodes().indices.any { nodes[it].isDisplayed() }
+            }
+            .getOrDefault(false)
+
+    protected fun waitFor(
+        name: String,
+        timeoutMillis: Long = 60_000,
+        nodes: () -> SemanticsNodeInteractionCollection,
+    ) = compose.waitUntil("$name is shown", timeoutMillis) { isShown(nodes()) }
+
+    protected fun waitUntilGone(name: String, nodes: () -> SemanticsNodeInteractionCollection) =
+        compose.waitUntil("$name is gone", 30_000) { !isShown(nodes()) }
+
+    protected fun capture(name: String) {
+        // Pictures fade in after everything else is there.
+        Thread.sleep(1_500)
+        captureE2eScreenshot(name)
+    }
+
+    protected fun journey(steps: () -> Unit) {
+        try {
+            steps()
+        } catch (t: Throwable) {
+            captureE2eScreenshot("FAILURE_${System.currentTimeMillis() / 1000}")
+            throw t
+        }
+    }
+
+    protected companion object {
+        const val NO_CONNECTION = "No connection to the server"
+    }
+}

@@ -1,0 +1,24 @@
+# Disposable Silo server (https://github.com/Silo-Server/silo-server) with its Jellyfin-compatible
+# interface on the port and with the account and films of the Jellyfin fixture, so that the same
+# journeys run against both. Start it with ci/silo/up.sh, which also does the first-run setup.
+#
+# Silo has no release tags: this is build-3845, commit 893e2b9f92d0423261599a3327cea25f0aa6e83a.
+services:
+  silo:
+    image: ghcr.io/silo-server/silo-server@sha256:460c005a6b78a91d0915b26d7c1765dd138a348322309d7bf6c230bc93f3de3a
+    environment:
+      PORT: "8080"
+      JF_PORT: "8096"
+      ENABLE_REDIS: "true"
+      SECRET_KEY: ${SILO_SECRET_KEY:?set by up.sh}
+      SILO_JELLYFIN_ENABLED: "true"
+      SILO_JELLYFIN_PUBLIC_URL: http://127.0.0.1:8096
+    ports:
+      - "127.0.0.1:8090:8080"
+      - "127.0.0.1:8096:8096"
+    volumes:
+      - silo-config:/config
+      - ../jellyfin/media:/mnt/media:ro
+
+volumes:
+  silo-config:
