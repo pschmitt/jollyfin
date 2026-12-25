@@ -2562,7 +2562,12 @@ Status: in progress (2026-12-24).
 - [x] Own colors and font (Red Hat Display); dynamic colors stay available as a setting, now off by
       default
 - [x] Pages rendered in unit tests with made-up media, light and dark (PageScreenshotTest)
-- [ ] Verified on a phone and a tablet
+- [x] Fixes from the first phone test: download button for titles from the server, progress of a
+      paused download after a restart, switching offline mode both ways without a restart
+- [x] Emulator test for downloads, restarts and offline mode (`ci/jellyfin/offline-journey.sh`)
+- [ ] A paused download shows its percentage after a restart without a connection too (needs its
+      full size in the database)
+- [ ] Verified on a tablet
 - [ ] Translate the new texts
 
 Status: in progress (2026-12-25).

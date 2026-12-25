@@ -127,6 +127,57 @@ jobs:
         if: ${{ always() }}
         run: docker compose -f ci/jellyfin/docker-compose.yml down --volumes --remove-orphans
 
+  # Downloads, restarts and offline mode in the real app - see ci/jellyfin/offline-journey.sh.
+  offline-journey:
+    name: Offline journey
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - uses: pschmitt/ci-workflows/.github/actions/setup-jdk-gradle@main
+
+      - name: Fetch fixture media
+        run: ./ci/jellyfin/fetch-media.sh
+
+      - name: Start disposable Jellyfin
+        run: docker compose -f ci/jellyfin/docker-compose.yml up --detach --wait --wait-timeout 90
+
+      - name: Build the debug and androidTest APKs
+        run: ./gradlew :app:phone:assembleLibreDebug :app:phone:assembleLibreDebugAndroidTest --stacktrace
+
+      - uses: pschmitt/ci-workflows/.github/actions/enable-kvm@main
+
+      - name: Run the journey in an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          profile: pixel_2
+          target: google_apis
+          force-avd-creation: true
+          emulator-boot-timeout: 1800
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: |
+            curl -fsSL https://raw.githubusercontent.com/pschmitt/ci-workflows/main/scripts/wait-for-android-emulator.sh | bash
+            adb install -r -g -t app/phone/build/outputs/apk/libre/debug/phone-libre-x86_64-debug.apk
+            adb install -r -g -t app/phone/build/outputs/apk/androidTest/libre/debug/phone-libre-debug-androidTest.apk
+            ./ci/jellyfin/offline-journey.sh dist/journey
+
+      - name: Upload screenshots
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: jollyfin-offline-journey-${{ github.run_id }}
+          if-no-files-found: warn
+          path: dist/journey/
+
+      - name: Tear down disposable Jellyfin
+        if: ${{ always() }}
+        run: docker compose -f ci/jellyfin/docker-compose.yml down --volumes --remove-orphans
+
   open-pr:
     needs: capture
     if: ${{ !cancelled() && !failure() && inputs.open_pr }}
