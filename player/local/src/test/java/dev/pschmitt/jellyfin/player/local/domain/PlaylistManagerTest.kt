@@ -4,7 +4,9 @@ import dev.pschmitt.jellyfin.models.JollyfinSource
 import dev.pschmitt.jellyfin.models.JollyfinSourceType
 import java.io.File
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlaylistManagerTest {
@@ -29,6 +31,21 @@ class PlaylistManagerTest {
             )
 
         assertSame(remoteSource, selected)
+    }
+
+    @Test
+    fun `only a finished download can do without the server`() {
+        val file = File.createTempFile("jollyfin", ".mkv")
+        file.writeBytes(byteArrayOf(1))
+        val unfinished = File.createTempFile("jollyfin", ".download")
+        unfinished.writeBytes(byteArrayOf(1))
+        temporaryFiles += listOf(file, unfinished)
+
+        assertTrue(source(JollyfinSourceType.LOCAL, file.path).isPlayableOffline())
+        assertFalse(source(JollyfinSourceType.LOCAL, unfinished.path).isPlayableOffline())
+        assertFalse(
+            source(JollyfinSourceType.REMOTE, "https://example.test/video").isPlayableOffline()
+        )
     }
 
     @Test
