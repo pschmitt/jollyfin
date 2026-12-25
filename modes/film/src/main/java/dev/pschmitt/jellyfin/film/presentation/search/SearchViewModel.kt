@@ -53,7 +53,13 @@ constructor(
     private fun load(query: String, maxMinutes: Int?) {
         currentJob?.cancel()
         _state.update {
-            it.copy(query = query, maxMinutes = maxMinutes, loading = true, failed = false)
+            it.copy(
+                query = query,
+                maxMinutes = maxMinutes,
+                loading = true,
+                failed = false,
+                seerrError = null,
+            )
         }
         currentJob = viewModelScope.launch {
             try {
@@ -89,11 +95,19 @@ constructor(
                 // only useful here as "not on your server yet, want to request it?".
                 if (pvrConfiguration.isSeerrConfigured()) {
                     val libraryTmdbIds = items.mapNotNull { it.tmdbIdOrNull() }.toSet()
-                    val seerrResults =
-                        seerrRepository.search(query).getOrDefault(emptyList()).filter {
-                            it.tmdbId !in libraryTmdbIds
-                        }
-                    _state.update { it.copy(seerrResults = seerrResults) }
+                    val found = seerrRepository.search(query)
+                    _state.update {
+                        it.copy(
+                            seerrResults =
+                                found.getOrDefault(emptyList()).filter { result ->
+                                    result.tmdbId !in libraryTmdbIds
+                                },
+                            seerrError =
+                                found.exceptionOrNull()?.message?.takeUnless {
+                                    appPreferences.getValue(appPreferences.offlineMode)
+                                },
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e

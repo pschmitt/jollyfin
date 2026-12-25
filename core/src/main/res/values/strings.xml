@@ -482,6 +482,7 @@
     <string name="pvr_queue_section_title">Pending downloads</string>
     <string name="pvr_queue_section_empty">No pending downloads</string>
     <string name="pvr_queue_season_cluster_count">%d episodes</string>
+    <string name="pvr_try_again">Try again</string>
     <string name="pvr_queue_loading">Checking Sonarr/Radarr…</string>
     <string name="storage_summary_server">Server storage</string>
     <string name="pvr_download_channel_name">PVR downloads</string>

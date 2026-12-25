@@ -3,8 +3,11 @@ package dev.pschmitt.jellyfin.api.pvr
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.Credentials
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import okhttp3.Response
 import timber.log.Timber
 
@@ -32,11 +35,67 @@ object PvrHttpClient {
             .readTimeout(45, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
             .addInterceptor(LoggingInterceptor())
+            .addNetworkInterceptor(StayOnHostInterceptor())
             .build()
     }
 
     fun create(apiKey: String, service: PvrService): OkHttpClient {
         return baseClient.newBuilder().addInterceptor(AuthInterceptor(apiKey, service)).build()
+    }
+
+    /**
+     * Sends [request] and returns the body, which is JSON or empty. Anything a sign-in page in
+     * front of [serviceName] may answer with ends in a [PvrSignInPageException].
+     */
+    internal fun execute(client: OkHttpClient, request: Request, serviceName: String): String =
+        client.newCall(request).execute().use { response ->
+            val body = response.body.string()
+            val isWebPage =
+                body.trimStart().startsWith("<") ||
+                    (response.body.contentType()?.subtype?.contains("html") == true &&
+                        !body.trimStart().startsWith("{") &&
+                        !body.trimStart().startsWith("["))
+            when {
+                response.isRedirect ||
+                    (isWebPage && (response.isSuccessful || response.code in SIGN_IN_CODES)) ->
+                    throw PvrSignInPageException(
+                        "$serviceName answered with HTTP ${response.code} and a web page"
+                    )
+                !response.isSuccessful ->
+                    throw PvrApiException(
+                        "$serviceName request to ${request.url} failed with HTTP ${response.code}",
+                        httpCode = response.code,
+                        body = body,
+                    )
+                else -> body
+            }
+        }
+
+    /** [baseUrl] as typed into the settings. */
+    internal fun parseBaseUrl(baseUrl: String): HttpUrl =
+        baseUrl.toHttpUrlOrNull() ?: throw PvrAddressException("Not an address: $baseUrl")
+
+    private val SIGN_IN_CODES = setOf(401, 403)
+
+    /**
+     * Keeps the API key, the Basic auth and the custom headers on the host they were made for.
+     * OkHttp repeats all headers but `Authorization` when it follows a redirect to another host, so
+     * such a redirect loses its target here and comes back as the answer instead.
+     */
+    private class StayOnHostInterceptor : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): Response {
+            val response = chain.proceed(chain.request())
+            val location = response.header("Location") ?: return response
+            val from = chain.request().url
+            val to = from.resolve(location)
+            // Another scheme brings another port along: http to https on the same host is fine.
+            val sameHost =
+                to != null &&
+                    to.host == from.host &&
+                    (to.port == from.port || to.scheme != from.scheme)
+            return if (sameHost) response
+            else response.newBuilder().removeHeader("Location").build()
+        }
     }
 
     private class AuthInterceptor(private val apiKey: String, private val service: PvrService) :
@@ -88,6 +147,3 @@ object PvrHttpClient {
         }
     }
 }
-
-/** Thrown when a Sonarr/Radarr request completes but with a non-2xx HTTP status. */
-class PvrApiException(message: String, val httpCode: Int) : IOException(message)

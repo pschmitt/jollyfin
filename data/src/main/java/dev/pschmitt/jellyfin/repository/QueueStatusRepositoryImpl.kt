@@ -166,7 +166,7 @@ class QueueStatusRepositoryImpl(
             throw e
         } catch (e: Exception) {
             Timber.w(e, "Failed to remove $serviceName queue item $queueItemId")
-            Result.failure(mapPvrSearchError(serviceName, e))
+            Result.failure(mapPvrError(serviceName, e))
         }
     }
 
@@ -239,7 +239,7 @@ class QueueStatusRepositoryImpl(
             throw e
         } catch (e: Exception) {
             Timber.w(e, "Failed to list $serviceName manual import candidates for $downloadId")
-            Result.failure(mapPvrSearchError(serviceName, e))
+            Result.failure(mapPvrError(serviceName, e))
         }
     }
 
@@ -302,7 +302,7 @@ class QueueStatusRepositoryImpl(
             throw e
         } catch (e: Exception) {
             Timber.w(e, "Failed to perform $serviceName manual import for $downloadId")
-            Result.failure(mapPvrSearchError(serviceName, e))
+            Result.failure(mapPvrError(serviceName, e))
         }
     }
 
@@ -589,11 +589,10 @@ class QueueStatusRepositoryImpl(
             .getItems(includeTypes = listOf(BaseItemKind.MOVIE), recursive = true)
             .filterIsInstance<JollyfinMovie>()
 
-    private fun fetchError(source: PvrSource, serviceName: String, e: Exception): PvrFetchError =
-        PvrFetchError(
-            source = source,
-            message = mapPvrSearchError(serviceName, e).message ?: "$serviceName request failed",
-        )
+    private fun fetchError(source: PvrSource, serviceName: String, e: Exception): PvrFetchError {
+        val error = mapPvrError(serviceName, e)
+        return PvrFetchError(source, error.message.orEmpty(), error.failure)
+    }
 
     private companion object {
         // Guards against a misconfigured 0 (or negative) pvrPollIntervalMinutes hammering

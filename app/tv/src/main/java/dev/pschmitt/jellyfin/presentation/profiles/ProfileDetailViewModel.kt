@@ -8,6 +8,7 @@ import dev.pschmitt.jellyfin.api.pvr.RadarrApi
 import dev.pschmitt.jellyfin.api.pvr.SeerrApi
 import dev.pschmitt.jellyfin.api.pvr.SonarrApi
 import dev.pschmitt.jellyfin.pvr.PvrConfigResolver
+import dev.pschmitt.jellyfin.repository.mapPvrError
 import dev.pschmitt.jellyfin.setup.domain.ProfileRepository
 import java.util.UUID
 import javax.inject.Inject
@@ -235,7 +236,7 @@ constructor(
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    PvrTestState.Error(e.message ?: e.toString())
+                    PvrTestState.Error(mapPvrError(service.label, e).message.orEmpty())
                 }
             updateSection(service) { it.copy(testState = result) }
         }

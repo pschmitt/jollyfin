@@ -6,7 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -260,7 +259,7 @@ class SonarrApi(private val baseUrl: String, private val apiKey: String) {
         vararg pathSegments: String,
         queryParams: Map<String, String> = emptyMap(),
     ): String {
-        val builder = baseUrl.toHttpUrl().newBuilder()
+        val builder = PvrHttpClient.parseBaseUrl(baseUrl).newBuilder()
         pathSegments.forEach { builder.addPathSegments(it) }
         queryParams.forEach { (key, value) -> builder.addQueryParameter(key, value) }
         return builder.build().toString()
@@ -298,17 +297,7 @@ class SonarrApi(private val baseUrl: String, private val apiKey: String) {
             } else {
                 client
             }
-        callClient.newCall(request).execute().use { response ->
-            val body = response.body.string()
-            if (!response.isSuccessful) {
-                val snippet = body.take(4000).ifBlank { "(empty body)" }
-                throw PvrApiException(
-                    "Sonarr request to $url failed with HTTP ${response.code}: $snippet",
-                    httpCode = response.code,
-                )
-            }
-            return body
-        }
+        return PvrHttpClient.execute(callClient, request, "Sonarr")
     }
 
     private companion object {

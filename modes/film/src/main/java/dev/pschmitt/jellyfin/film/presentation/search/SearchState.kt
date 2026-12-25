@@ -14,6 +14,7 @@ data class SearchState(
     val items: List<JollyfinItem> = emptyList(),
     val people: List<JollyfinPerson> = emptyList(),
     val seerrResults: List<SeerrSearchItem> = emptyList(),
+    val seerrError: String? = null,
     val loading: Boolean = false,
     val failed: Boolean = false,
     val radarrQueueStatus: Map<Int, QueueStatus> = emptyMap(),

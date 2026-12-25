@@ -16,6 +16,7 @@ import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import dev.pschmitt.jellyfin.player.local.R as PlayerR
 import dev.pschmitt.jellyfin.player.local.presentation.PlayerViewModel
+import java.util.UUID
 
 abstract class BasePlayerActivity : AppCompatActivity() {
 
@@ -52,6 +53,8 @@ abstract class BasePlayerActivity : AppCompatActivity() {
 
         val session =
             MediaSession.Builder(this, viewModel.player)
+                // Has to be unique, and the previous player may not have released its session yet.
+                .setId(UUID.randomUUID().toString())
                 // Tapping the playback notification returns to this (singleTask) activity.
                 .setSessionActivity(
                     PendingIntent.getActivity(
@@ -141,8 +144,10 @@ abstract class BasePlayerActivity : AppCompatActivity() {
             !(getSystemService(POWER_SERVICE) as PowerManager).isInteractive
 
     private fun releaseSession() {
-        BackgroundPlaybackService.stop(this)
-        mediaSession?.release()
+        mediaSession?.let {
+            BackgroundPlaybackService.stop(this, it)
+            it.release()
+        }
         mediaSession = null
     }
 

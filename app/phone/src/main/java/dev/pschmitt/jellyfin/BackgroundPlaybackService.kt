@@ -28,13 +28,27 @@ class BackgroundPlaybackService : MediaSessionService() {
                 setSmallIcon(CoreR.drawable.ic_launcher_foreground)
             }
         )
-        session?.let { addSession(it) }
+        hostCurrentSession()
+    }
+
+    // onCreate doesn't run again for a player that starts while the service is still there.
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        hostCurrentSession()
+        return super.onStartCommand(intent, flags, startId)
+    }
+
+    private fun hostCurrentSession() {
+        val current = session
+        sessions.filter { it !== current }.forEach(::removeSession)
+        if (current != null && !isSessionAdded(current)) addSession(current)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     override fun onDestroy() {
-        session?.let { removeSession(it) }
+        // Android stops the service later than it is told to. [session] can belong to the next
+        // player by then, and this instance never had that one.
+        sessions.forEach(::removeSession)
         super.onDestroy()
     }
 
@@ -47,7 +61,12 @@ class BackgroundPlaybackService : MediaSessionService() {
             context.startService(Intent(context, BackgroundPlaybackService::class.java))
         }
 
-        fun stop(context: Context) {
+        /**
+         * Must be called before [mediaSession] is released. Does nothing if another player has
+         * taken over since.
+         */
+        fun stop(context: Context, mediaSession: MediaSession) {
+            if (session !== mediaSession) return
             context.stopService(Intent(context, BackgroundPlaybackService::class.java))
             session = null
         }
