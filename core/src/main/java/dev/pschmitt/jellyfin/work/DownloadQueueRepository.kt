@@ -143,7 +143,7 @@ class DownloadQueueRepository @Inject constructor() {
      * not replace the paused status: its request is gone by then.
      */
     fun updateProgress(sourceId: String, value: DownloadProgress) {
-        progress.update { if (sourceId in requests) it + (sourceId to value) else it }
+        progress.update { if (requests.containsKey(sourceId)) it + (sourceId to value) else it }
     }
 
     fun progressFlow(sourceId: String): Flow<DownloadProgress> = progress.map {
