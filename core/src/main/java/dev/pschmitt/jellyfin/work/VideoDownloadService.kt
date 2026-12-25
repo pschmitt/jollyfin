@@ -141,7 +141,7 @@ class VideoDownloadService : Service() {
         try {
             val retry = TransferRetry()
             while (true) {
-                awaitAllowedNetwork(sourceId, downloadId, itemName)
+                awaitAllowedNetwork(sourceId, downloadId, itemName, destinationPath, expectedSize)
                 reportQueued(sourceId, downloadId, itemName)
                 val maxParallel = appPreferences.getValue(appPreferences.maxParallelDownloads)
                 DownloadSlotLimiter.acquire(sourceId, maxParallel)
@@ -222,12 +222,18 @@ class VideoDownloadService : Service() {
         sourceId: String,
         downloadId: Long,
         itemName: String,
+        destinationPath: String,
+        expectedSize: Long,
     ) {
         networkAllowed(sourceId).first { allowed ->
             if (!allowed) {
                 downloadQueueRepository.updateProgress(
                     sourceId,
-                    DownloadProgress(status = DownloadProgress.STATUS_AWAITING_NETWORK),
+                    DownloadProgress(
+                        status = DownloadProgress.STATUS_AWAITING_NETWORK,
+                        downloadedBytes = File(destinationPath).length(),
+                        totalBytes = expectedSize,
+                    ),
                 )
                 reportQueued(sourceId, downloadId, itemName, awaitingNetwork = true)
             }

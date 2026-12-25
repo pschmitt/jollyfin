@@ -90,10 +90,17 @@ class DownloadQueueRepository @Inject constructor() {
     fun cancel(sourceId: String, pausedByBatterySaver: Boolean = false) {
         jobs.remove(sourceId)?.cancel()
         forget(sourceId)
+        // The partial file stays, so how far the transfer got stays true as well - except while
+        // verifying, which counts hashed bytes instead.
+        val last =
+            progress.value[sourceId]?.takeIf { it.status != DownloadProgress.STATUS_VERIFYING }
         setProgress(
             sourceId,
             DownloadProgress(
                 status = DownloadManager.STATUS_PAUSED,
+                percent = last?.percent ?: -1,
+                downloadedBytes = last?.downloadedBytes ?: 0L,
+                totalBytes = last?.totalBytes ?: 0L,
                 pausedByBatterySaver = pausedByBatterySaver,
             ),
         )
