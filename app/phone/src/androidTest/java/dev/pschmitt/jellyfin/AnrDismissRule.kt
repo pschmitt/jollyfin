@@ -25,7 +25,12 @@ class AnrDismissRule : TestWatcher() {
                                 device.findObject(By.text("Wait"))?.click()
                             }
                         }
-                        Thread.sleep(1_000)
+                        try {
+                            Thread.sleep(1_000)
+                        } catch (_: InterruptedException) {
+                            // finished() - left uncaught, it would crash the app under test.
+                            return@Thread
+                        }
                     }
                 }
                 .apply {
