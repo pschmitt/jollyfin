@@ -144,6 +144,22 @@ class DownloadQueueRepository @Inject constructor() {
         it[sourceId] ?: DownloadProgress(status = DownloadManager.STATUS_PAUSED)
     }
 
+    /**
+     * How far a paused download got before the app was closed. Changes nothing if its status is
+     * already known better, e.g. because it goes on by now.
+     */
+    fun restorePaused(sourceId: String, value: DownloadProgress) {
+        progress.update { all ->
+            val current = all[sourceId]
+            val unknown =
+                current == null ||
+                    (current.status == DownloadManager.STATUS_PAUSED && current.totalBytes <= 0)
+            if (unknown) all + (sourceId to value) else all
+        }
+    }
+
+    fun knowsSize(sourceId: String): Boolean = (progress.value[sourceId]?.totalBytes ?: 0L) > 0
+
     private fun setProgress(sourceId: String, value: DownloadProgress) {
         progress.update { it + (sourceId to value) }
     }

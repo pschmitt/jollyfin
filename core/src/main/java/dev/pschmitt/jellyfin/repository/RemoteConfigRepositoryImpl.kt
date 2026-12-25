@@ -41,12 +41,16 @@ import timber.log.Timber
  * change is picked up again on the next periodic sync rather than silently dropped.
  */
 class RemoteConfigRepositoryImpl(
-    private val jellyfinRepository: JellyfinRepository,
+    private val currentRepository: () -> JellyfinRepository,
     private val ruleRepository: AutoDownloadRuleRepository,
     private val appPreferences: AppPreferences,
     private val database: ServerDatabaseDao,
     private val downloader: Downloader,
 ) : RemoteConfigRepository {
+    // Asked for every time: it changes when offline mode is switched, this class stays.
+    private val jellyfinRepository
+        get() = currentRepository()
+
     private val json = Json { ignoreUnknownKeys = true }
     private val writeMutex = Mutex()
 

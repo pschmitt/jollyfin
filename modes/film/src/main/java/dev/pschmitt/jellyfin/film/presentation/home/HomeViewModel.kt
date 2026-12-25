@@ -53,6 +53,9 @@ constructor(
     private val queueStatusRepository: QueueStatusRepository,
     private val homeCache: HomeCache,
 ) : ViewModel() {
+    // Like the repository, fixed for as long as this instance lives.
+    private val offline = appPreferences.getValue(appPreferences.offlineMode)
+
     private val _state = MutableStateFlow(HomeState())
     val state = _state.asStateFlow()
 
@@ -71,7 +74,7 @@ constructor(
     init {
         // Instant first frame on a cold start - see HomeCache's kdoc. loadData() (called right
         // after by HomeScreen's LaunchedEffect) always still runs and overwrites this.
-        homeCache.snapshot?.let(::applySnapshot)
+        homeCache.snapshot?.takeIf { it.offline == offline }?.let(::applySnapshot)
 
         viewModelScope.launch {
             queueStatusRepository.getQueueSnapshotFlow().collectLatest { snapshot ->
@@ -143,6 +146,7 @@ constructor(
         val current = _state.value
         homeCache.snapshot =
             HomeSnapshot(
+                offline = offline,
                 suggestionsSection = current.suggestionsSection,
                 resumeSection = current.resumeSection,
                 nextUpSection = current.nextUpSection,
@@ -420,8 +424,8 @@ constructor(
             is HomeAction.OnRetryClick -> {
                 loadData()
             }
-            is HomeAction.OnEnableOfflineMode -> {
-                appPreferences.setValue(appPreferences.offlineMode, true)
+            is HomeAction.OnOfflineModeChange -> {
+                appPreferences.setValue(appPreferences.offlineMode, action.offline)
             }
             is HomeAction.OnReorderSections -> {
                 reorderSections(action.fromIndex, action.toIndex)

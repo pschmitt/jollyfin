@@ -28,6 +28,7 @@ import dev.pschmitt.jellyfin.settings.domain.AppPreferences
 import dev.pschmitt.jellyfin.utils.Downloader
 import java.util.UUID
 import javax.inject.Inject
+import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -68,7 +69,7 @@ constructor(
     @ApplicationContext private val context: Context,
     private val appPreferences: AppPreferences,
     private val pvrConfigResolver: PvrConfigResolver,
-    private val jellyfinRepository: JellyfinRepository,
+    private val currentRepository: Provider<JellyfinRepository>,
     private val downloader: Downloader,
     private val pvrConfiguration: PvrConfiguration,
     private val autoDownloadRuleRepository: AutoDownloadRuleRepository,
@@ -76,6 +77,10 @@ constructor(
     private val appVersionInfo: AppVersionInfo,
     private val pvrWebUiLinks: PvrWebUiLinks,
 ) {
+    // Asked for every time: it changes when offline mode is switched, this class stays.
+    private val jellyfinRepository
+        get() = currentRepository.get()
+
     suspend fun handle(
         method: String,
         path: String,

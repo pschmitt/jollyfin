@@ -100,6 +100,7 @@ import dev.pschmitt.jellyfin.setup.presentation.profiles.ProfilesViewModel
 import dev.pschmitt.jellyfin.utils.HomeSectionKeys
 import dev.pschmitt.jellyfin.utils.minutesLeft
 import dev.pschmitt.jellyfin.utils.resolveDownloadStorageIndex
+import dev.pschmitt.jellyfin.utils.restart
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -185,6 +186,8 @@ fun HomeScreen(
         },
         onProfileUpdated = profilesViewModel::loadProfiles,
         onAction = { action ->
+            // First, so that a new offline mode is stored before the app starts over with it.
+            viewModel.onAction(action)
             when (action) {
                 is HomeAction.OnItemClick -> onItemClick(action.item)
                 is HomeAction.OnSeerrItemClick -> onSeerrItemClick(action.item)
@@ -192,10 +195,11 @@ fun HomeScreen(
                 is HomeAction.OnDownloadsClick -> onDownloadsClick()
                 is HomeAction.OnSettingsClick -> onSettingsClick()
                 is HomeAction.OnManageServers -> onManageServers()
-                is HomeAction.OnEnableOfflineMode -> (context as? Activity)?.recreate()
+                // Everything on screen was made for the mode so far, so all of it starts over.
+                // recreate() would keep the view models.
+                is HomeAction.OnOfflineModeChange -> (context as? Activity)?.restart()
                 else -> Unit
             }
-            viewModel.onAction(action)
         },
     )
 
@@ -328,7 +332,7 @@ internal fun HomeScreenLayout(
                             ConnectionNotice(
                                 message = state.error?.message,
                                 onRetryClick = { onAction(HomeAction.OnRetryClick) },
-                                onOfflineClick = { onAction(HomeAction.OnEnableOfflineMode) },
+                                onOfflineClick = { onAction(HomeAction.OnOfflineModeChange(true)) },
                                 modifier = Modifier.padding(itemsPadding),
                             )
                         } else if (hero == null && !state.isLoading) {
@@ -480,6 +484,7 @@ internal fun HomeScreenLayout(
 
         WatchActions(
             isOffline = LocalOfflineMode.current,
+            onOfflineClick = { onAction(HomeAction.OnOfflineModeChange(false)) },
             onSearchClick = onFindClick,
             onSettingsClick = { onAction(HomeAction.OnSettingsClick) },
             modifier =

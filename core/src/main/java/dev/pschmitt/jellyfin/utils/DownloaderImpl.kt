@@ -59,23 +59,32 @@ import java.security.MessageDigest
 import java.util.UUID
 import kotlin.Exception
 import kotlin.math.ceil
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 
 class DownloaderImpl(
     private val context: Context,
     private val database: ServerDatabaseDao,
-    private val jellyfinRepository: JellyfinRepository,
+    private val currentRepository: () -> JellyfinRepository,
     private val appPreferences: AppPreferences,
     private val workManager: WorkManager,
     private val downloadQueueRepository: DownloadQueueRepository,
 ) : Downloader {
+    // Asked for every time: it changes when offline mode is switched, this class stays.
+    private val jellyfinRepository
+        get() = currentRepository()
+
     private val downloadManager = context.getSystemService(DownloadManager::class.java)
 
     // TODO: We should probably move most (if not all) code to a worker.
@@ -901,10 +910,49 @@ class DownloaderImpl(
     }
 
     override fun getProgressFlow(downloadId: Long): Flow<DownloadProgress> {
-        val sourceId =
-            database.getSourceByDownloadId(downloadId)?.id
+        val source =
+            database.getSourceByDownloadId(downloadId)
                 ?: return flowOf(DownloadProgress(status = DownloadManager.STATUS_FAILED))
-        return downloadQueueRepository.progressFlow(sourceId)
+        return channelFlow {
+            launch { restorePausedProgress(source) }
+            downloadQueueRepository.progressFlow(source.id).collect { send(it) }
+        }
+    }
+
+    // The queue only lives in memory. After a restart, how far a paused download got comes from
+    // the partial file, and its full size from the server - without a connection only the
+    // transferred bytes are known.
+    private suspend fun restorePausedProgress(source: JollyfinSourceDto) {
+        if (!source.path.endsWith(PARTIAL_SUFFIX) || downloadQueueRepository.knowsSize(source.id))
+            return
+        val downloaded = withContext(Dispatchers.IO) { File(source.path).length() }
+        val paused =
+            DownloadProgress(
+                status = DownloadManager.STATUS_PAUSED,
+                downloadedBytes = downloaded,
+                pausedByBatterySaver = source.pausedByBatterySaver,
+            )
+        downloadQueueRepository.restorePaused(source.id, paused)
+        val size =
+            try {
+                jellyfinRepository
+                    .getMediaSources(source.itemId)
+                    .firstOrNull { it.id == source.id && it.type == JollyfinSourceType.REMOTE }
+                    ?.size ?: 0L
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Could not get the size of a paused download")
+                0L
+            }
+        if (size <= 0) return
+        downloadQueueRepository.restorePaused(
+            source.id,
+            paused.copy(
+                percent = (downloaded * 100 / size).toInt().coerceIn(0, 100),
+                totalBytes = size,
+            ),
+        )
     }
 
     // Re-adopts every unpaused LOCAL source still mid-transfer (path ".download") that doesn't have

@@ -611,6 +611,7 @@
     <string name="time_hours_minutes">%1$d h %2$d min</string>
     <string name="time_left">%1$s left</string>
     <string name="home_stopped_at">You stopped %1$s in</string>
+    <string name="home_just_started">Just started</string>
     <string name="home_up_next">Up next</string>
     <string name="home_also_started">Also started</string>
     <string name="home_empty_title">Nothing started yet</string>

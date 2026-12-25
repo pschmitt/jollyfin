@@ -12,6 +12,7 @@ import dev.pschmitt.jellyfin.settings.domain.AppPreferences
 import dev.pschmitt.jellyfin.utils.Downloader
 import dev.pschmitt.jellyfin.utils.DownloaderImpl
 import dev.pschmitt.jellyfin.work.DownloadQueueRepository
+import javax.inject.Provider
 import javax.inject.Singleton
 
 @Module
@@ -22,7 +23,7 @@ object DownloaderModule {
     fun provideDownloader(
         application: Application,
         serverDatabase: ServerDatabaseDao,
-        jellyfinRepository: JellyfinRepository,
+        jellyfinRepository: Provider<JellyfinRepository>,
         appPreferences: AppPreferences,
         workManager: WorkManager,
         downloadQueueRepository: DownloadQueueRepository,
@@ -30,7 +31,7 @@ object DownloaderModule {
         return DownloaderImpl(
             application,
             serverDatabase,
-            jellyfinRepository,
+            jellyfinRepository::get,
             appPreferences,
             workManager,
             downloadQueueRepository,

@@ -120,7 +120,7 @@ constructor(
 
 data class MainState(
     val isLoading: Boolean = true,
-    val isDynamicColors: Boolean = true,
+    val isDynamicColors: Boolean = false,
     val hasServers: Boolean = false,
     val hasCurrentServer: Boolean = false,
     val hasCurrentUser: Boolean = false,

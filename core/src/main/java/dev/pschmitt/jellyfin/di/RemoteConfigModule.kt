@@ -11,6 +11,7 @@ import dev.pschmitt.jellyfin.repository.RemoteConfigRepository
 import dev.pschmitt.jellyfin.repository.RemoteConfigRepositoryImpl
 import dev.pschmitt.jellyfin.settings.domain.AppPreferences
 import dev.pschmitt.jellyfin.utils.Downloader
+import javax.inject.Provider
 import javax.inject.Singleton
 
 @Module
@@ -19,14 +20,14 @@ object RemoteConfigModule {
     @Singleton
     @Provides
     fun provideRemoteConfigRepository(
-        jellyfinRepository: JellyfinRepository,
+        jellyfinRepository: Provider<JellyfinRepository>,
         ruleRepository: AutoDownloadRuleRepository,
         appPreferences: AppPreferences,
         serverDatabase: ServerDatabaseDao,
         downloader: Downloader,
     ): RemoteConfigRepository {
         return RemoteConfigRepositoryImpl(
-            jellyfinRepository,
+            jellyfinRepository::get,
             ruleRepository,
             appPreferences,
             serverDatabase,

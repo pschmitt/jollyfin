@@ -44,11 +44,14 @@ import timber.log.Timber
  */
 class CalendarRepositoryImpl(
     private val appPreferences: AppPreferences,
-    private val jellyfinRepository: JellyfinRepository,
+    private val currentRepository: () -> JellyfinRepository,
     private val seerrRepository: SeerrRepository,
     private val resolveSonarrConfig: () -> PvrClientConfig?,
     private val resolveRadarrConfig: () -> PvrClientConfig?,
 ) : CalendarRepository {
+    // Asked for every time: it changes when offline mode is switched, this class stays.
+    private val jellyfinRepository
+        get() = currentRepository()
 
     override suspend fun getUpcoming(daysBack: Int, daysForward: Int): CalendarResult =
         coroutineScope {

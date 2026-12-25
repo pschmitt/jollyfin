@@ -19,6 +19,8 @@ class HomeCache @Inject constructor() {
 }
 
 data class HomeSnapshot(
+    /** Whether it shows what offline mode shows, which the online Home must not start with. */
+    val offline: Boolean,
     val suggestionsSection: HomeItem.Suggestions?,
     val resumeSection: HomeItem.Section?,
     val nextUpSection: HomeItem.Section?,

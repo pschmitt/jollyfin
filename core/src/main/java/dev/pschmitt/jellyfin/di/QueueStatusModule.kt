@@ -12,6 +12,7 @@ import dev.pschmitt.jellyfin.repository.QueueStatusRepository
 import dev.pschmitt.jellyfin.repository.QueueStatusRepositoryImpl
 import dev.pschmitt.jellyfin.settings.domain.AppPreferences
 import dev.pschmitt.jellyfin.work.PvrDownloadFinishedNotifier
+import javax.inject.Provider
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,7 +25,7 @@ object QueueStatusModule {
     @Provides
     fun provideQueueStatusRepository(
         appPreferences: AppPreferences,
-        jellyfinRepository: JellyfinRepository,
+        jellyfinRepository: Provider<JellyfinRepository>,
         pvrConfigResolver: PvrConfigResolver,
         downloadFinishedNotifier: PvrDownloadFinishedNotifier,
     ): QueueStatusRepository {
@@ -34,7 +35,7 @@ object QueueStatusModule {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         return QueueStatusRepositoryImpl(
             appPreferences = appPreferences,
-            jellyfinRepository = jellyfinRepository,
+            currentRepository = jellyfinRepository::get,
             resolveSonarrConfig = {
                 pvrConfigResolver.resolveConfig(PvrService.SONARR)?.let {
                     PvrClientConfig(enabled = it.enabled, baseUrl = it.baseUrl, apiKey = it.apiKey)

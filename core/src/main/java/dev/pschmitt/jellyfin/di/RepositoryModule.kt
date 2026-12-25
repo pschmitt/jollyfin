@@ -52,7 +52,6 @@ object RepositoryModule {
         jellyfinRepositoryOfflineImpl: JellyfinRepositoryOfflineImpl,
         appPreferences: AppPreferences,
     ): JellyfinRepository {
-        println("Creating new JellyfinRepository")
         return when (appPreferences.getValue(appPreferences.offlineMode)) {
             true -> jellyfinRepositoryOfflineImpl
             false -> jellyfinRepositoryImpl

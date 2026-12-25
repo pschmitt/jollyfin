@@ -17,7 +17,7 @@ sealed interface HomeAction {
 
     data object OnRetryClick : HomeAction
 
-    data object OnEnableOfflineMode : HomeAction
+    data class OnOfflineModeChange(val offline: Boolean) : HomeAction
 
     data object OnSettingsClick : HomeAction
 

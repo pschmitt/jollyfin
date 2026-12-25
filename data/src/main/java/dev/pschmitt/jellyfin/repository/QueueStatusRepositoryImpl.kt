@@ -55,12 +55,15 @@ import timber.log.Timber
  */
 class QueueStatusRepositoryImpl(
     private val appPreferences: AppPreferences,
-    private val jellyfinRepository: JellyfinRepository,
+    private val currentRepository: () -> JellyfinRepository,
     private val resolveSonarrConfig: () -> PvrClientConfig?,
     private val resolveRadarrConfig: () -> PvrClientConfig?,
     private val onDownloadFinished: (title: String) -> Unit,
     private val scope: CoroutineScope,
 ) : QueueStatusRepository {
+    // Asked for every time: it changes when offline mode is switched, this class stays.
+    private val jellyfinRepository
+        get() = currentRepository()
 
     private val _queueSnapshot = MutableStateFlow(PvrQueueSnapshot())
     private val refreshMutex = Mutex()

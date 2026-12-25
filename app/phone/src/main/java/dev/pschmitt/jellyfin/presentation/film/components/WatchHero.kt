@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -97,13 +98,15 @@ fun WatchHero(
             Spacer(Modifier.height(8.dp))
             listOfNotNull(
                     episodeText(item),
-                    if (item.isStarted) {
-                        stringResource(
-                            CoreR.string.home_stopped_at,
-                            durationText(ticksToMinutes(item.playbackPositionTicks)),
-                        )
-                    } else {
-                        stringResource(CoreR.string.home_up_next)
+                    when {
+                        !item.isStarted -> stringResource(CoreR.string.home_up_next)
+                        ticksToMinutes(item.playbackPositionTicks) == 0 ->
+                            stringResource(CoreR.string.home_just_started)
+                        else ->
+                            stringResource(
+                                CoreR.string.home_stopped_at,
+                                durationText(ticksToMinutes(item.playbackPositionTicks)),
+                            )
                     },
                 )
                 .forEach { line ->
@@ -284,10 +287,14 @@ fun NoticeButton(@DrawableRes icon: Int, text: String, onClick: () -> Unit) {
     }
 }
 
-/** Search and settings, floating over the picture at the top of the Watch page. */
+/**
+ * Search and settings, floating over the picture at the top of the Watch page. In offline mode also
+ * the way back online.
+ */
 @Composable
 fun WatchActions(
     isOffline: Boolean,
+    onOfflineClick: () -> Unit,
     onSearchClick: () -> Unit,
     onSettingsClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -300,7 +307,14 @@ fun WatchActions(
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (isOffline) {
                 Row(
-                    modifier = Modifier.padding(start = 14.dp, end = 4.dp),
+                    modifier =
+                        Modifier.height(48.dp)
+                            .clickable(
+                                onClickLabel = stringResource(CoreR.string.offline_mode_go_online),
+                                role = Role.Button,
+                                onClick = onOfflineClick,
+                            )
+                            .padding(start = 14.dp, end = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

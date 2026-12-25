@@ -13,6 +13,7 @@ import dev.pschmitt.jellyfin.repository.CalendarRepositoryImpl
 import dev.pschmitt.jellyfin.repository.JellyfinRepository
 import dev.pschmitt.jellyfin.repository.SeerrRepository
 import dev.pschmitt.jellyfin.settings.domain.AppPreferences
+import javax.inject.Provider
 import javax.inject.Singleton
 
 @Module
@@ -22,13 +23,13 @@ object CalendarModule {
     @Provides
     fun provideCalendarRepository(
         appPreferences: AppPreferences,
-        jellyfinRepository: JellyfinRepository,
+        jellyfinRepository: Provider<JellyfinRepository>,
         seerrRepository: SeerrRepository,
         pvrConfigResolver: PvrConfigResolver,
     ): CalendarRepository {
         return CalendarRepositoryImpl(
             appPreferences = appPreferences,
-            jellyfinRepository = jellyfinRepository,
+            currentRepository = jellyfinRepository::get,
             seerrRepository = seerrRepository,
             resolveSonarrConfig = {
                 pvrConfigResolver.resolveConfig(PvrService.SONARR)?.let {
