@@ -56,6 +56,7 @@ class MPVPlayer(
     videoOutput: String = "gpu-next",
     audioOutput: String = "aaudio",
     hwDec: String = "mediacodec",
+    private val authorization: (String) -> String? = { null },
 ) : BasePlayer(), MPVLib.EventObserver, AudioManager.OnAudioFocusChangeListener {
     private val mpvLib: MPVLib
     private val audioManager: AudioManager by lazy { context.getSystemService()!! }
@@ -76,6 +77,7 @@ class MPVPlayer(
         videoOutput = builder.videoOutput,
         audioOutput = builder.audioOutput,
         hwDec = builder.hwDec,
+        authorization = builder.authorization,
     )
 
     class Builder(val context: Context) {
@@ -106,6 +108,9 @@ class MPVPlayer(
         var hwDec: String = "mediacodec"
             private set
 
+        var authorization: (String) -> String? = { null }
+            private set
+
         fun setAudioAttributes(audioAttributes: AudioAttributes, handleAudioFocus: Boolean) =
             apply {
                 this.audioAttributes = audioAttributes
@@ -134,6 +139,11 @@ class MPVPlayer(
         fun setAudioOutput(audioOutput: String) = apply { this.audioOutput = audioOutput }
 
         fun setHwDec(hwDec: String) = apply { this.hwDec = hwDec }
+
+        /** Asked for the Authorization header of every URL before it is loaded. */
+        fun setAuthorization(authorization: (String) -> String?) = apply {
+            this.authorization = authorization
+        }
 
         fun build() = MPVPlayer(this)
     }
@@ -737,11 +747,11 @@ class MPVPlayer(
         internalMediaItems.addAll(index, mediaItems)
         mediaItems.forEach { mediaItem ->
             mpvLib.command(
-                arrayOf(
-                    "loadfile",
+                loadFileCommand(
                     "${mediaItem.localConfiguration?.uri}",
                     "insert-at",
-                    index.toString(),
+                    index,
+                    authorization,
                 )
             )
         }
@@ -840,10 +850,11 @@ class MPVPlayer(
     override fun prepare() {
         internalMediaItems.forEachIndexed { index, mediaItem ->
             mpvLib.command(
-                arrayOf(
-                    "loadfile",
+                loadFileCommand(
                     "${mediaItem.localConfiguration?.uri}",
                     if (index == 0) "replace" else "append",
+                    index = null,
+                    authorization,
                 )
             )
         }

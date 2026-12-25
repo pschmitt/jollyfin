@@ -51,6 +51,8 @@ data class ProfileDetailState(
     // allowed) while this profile is the active one - see refreshServerAndUserSection's comment.
     val isActiveProfile: Boolean = false,
     val isAdministrator: Boolean = false,
+    // False where the server has no such thing; the section is left out then.
+    val canScanLibrary: Boolean = true,
     val scanningLibrary: Boolean = false,
     val scanLibraryMessage: UiText? = null,
 )

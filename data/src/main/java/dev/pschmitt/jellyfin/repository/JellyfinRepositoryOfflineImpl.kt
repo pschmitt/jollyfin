@@ -14,6 +14,7 @@ import dev.pschmitt.jellyfin.models.JollyfinSeason
 import dev.pschmitt.jellyfin.models.JollyfinSegment
 import dev.pschmitt.jellyfin.models.JollyfinShow
 import dev.pschmitt.jellyfin.models.JollyfinSource
+import dev.pschmitt.jellyfin.models.PlaySession
 import dev.pschmitt.jellyfin.models.SortBy
 import dev.pschmitt.jellyfin.models.SortOrder
 import dev.pschmitt.jellyfin.models.toJollyfinEpisode
@@ -242,7 +243,11 @@ class JellyfinRepositoryOfflineImpl(
             database.getSources(itemId).map { it.toJollyfinSource(database) }
         }
 
-    override suspend fun getStreamUrl(itemId: UUID, mediaSourceId: String): String {
+    override suspend fun getStreamUrl(
+        itemId: UUID,
+        mediaSourceId: String,
+        playSessionId: String?,
+    ): String {
         // Local downloads resolve their path via JollyfinSourceDto.toJollyfinSource(database)
         // instead, so this is unreachable in practice - fail soft rather than crash (JF-88).
         return ""
@@ -265,12 +270,13 @@ class JellyfinRepositoryOfflineImpl(
 
     override suspend fun postCapabilities() {}
 
-    override suspend fun postPlaybackStart(itemId: UUID) {}
+    override suspend fun postPlaybackStart(itemId: UUID, playSession: PlaySession?) {}
 
     override suspend fun postPlaybackStop(
         itemId: UUID,
         positionTicks: Long,
         playedPercentage: Int,
+        playSession: PlaySession?,
     ) {
         withContext(Dispatchers.IO) {
             when {
@@ -298,6 +304,7 @@ class JellyfinRepositoryOfflineImpl(
         itemId: UUID,
         positionTicks: Long,
         isPaused: Boolean,
+        playSession: PlaySession?,
     ) {
         withContext(Dispatchers.IO) {
             database.setPlaybackPositionTicks(itemId, jellyfinApi.userId!!, positionTicks)

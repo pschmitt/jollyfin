@@ -21,4 +21,6 @@ data class PlayerItem(
     val seriesName: String? = null,
     // Server URL, or a scheme-less path relative to filesDir for a downloaded item's local copy.
     val artworkUri: String? = null,
+    // Set where the server wants to hear about this play under an id of its own.
+    val playSessionId: String? = null,
 ) : Parcelable

@@ -12,6 +12,8 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import dev.pschmitt.jellyfin.api.AUTHORIZATION
+import dev.pschmitt.jellyfin.api.authorizationFor
 import dev.pschmitt.jellyfin.core.R as CoreR
 import dev.pschmitt.jellyfin.database.ServerDatabaseDao
 import dev.pschmitt.jellyfin.models.AutoDownloadExclusionDto
@@ -463,6 +465,7 @@ class DownloaderImpl(
                 finalPath = finalPath,
                 expectedSize = expectedSize,
                 itemName = itemName,
+                authorization = jellyfinRepository.authorizationFor(sourceUrl),
             )
         )
         ensureDownloadServiceStarted()
@@ -1018,6 +1021,9 @@ class DownloaderImpl(
                         )
                         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
                         .setDestinationUri(streamPath)
+                jellyfinRepository.authorizationFor(mediaStream.path!!)?.let {
+                    request.addRequestHeader(AUTHORIZATION, it)
+                }
                 val downloadId = downloadManager.enqueue(request)
                 database.setMediaStreamDownloadId(id, downloadId)
             }

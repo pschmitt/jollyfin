@@ -136,6 +136,7 @@ class VideoDownloadService : Service() {
     private suspend fun runTransfer(request: VideoDownloadRequest) {
         val (downloadId, sourceId, sourceUrl, destinationPath, finalPath, expectedSize, itemName) =
             request
+        val authorization = request.authorization
         val completionNotificationId = sourceId.hashCode()
 
         try {
@@ -157,6 +158,7 @@ class VideoDownloadService : Service() {
                             whileNetworkAllowed(sourceId) {
                                 downloadToFile(
                                     sourceUrl,
+                                    authorization,
                                     destinationPath,
                                     expectedSize,
                                     sourceId,
@@ -271,17 +273,20 @@ class VideoDownloadService : Service() {
 
     private suspend fun downloadToFile(
         sourceUrl: String,
+        authorization: String?,
         destinationPath: String,
         expectedSize: Long,
         sourceId: String,
         downloadId: Long,
         itemName: String,
     ) {
-        transferEngine.download(sourceUrl, destinationPath, expectedSize, PROGRESS_INTERVAL_MS) {
-            downloadedBytes,
-            totalBytes,
-            percent,
-            speedBytesPerSecond ->
+        transferEngine.download(
+            sourceUrl,
+            destinationPath,
+            expectedSize,
+            PROGRESS_INTERVAL_MS,
+            authorization,
+        ) { downloadedBytes, totalBytes, percent, speedBytesPerSecond ->
             val etaSeconds =
                 if (speedBytesPerSecond > 0 && totalBytes > 0) {
                     (totalBytes - downloadedBytes) / speedBytesPerSecond

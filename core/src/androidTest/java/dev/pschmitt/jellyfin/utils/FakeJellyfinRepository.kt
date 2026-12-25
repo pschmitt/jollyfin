@@ -10,6 +10,7 @@ import dev.pschmitt.jellyfin.models.JollyfinSeason
 import dev.pschmitt.jellyfin.models.JollyfinSegment
 import dev.pschmitt.jellyfin.models.JollyfinShow
 import dev.pschmitt.jellyfin.models.JollyfinSource
+import dev.pschmitt.jellyfin.models.PlaySession
 import dev.pschmitt.jellyfin.models.SortBy
 import dev.pschmitt.jellyfin.models.SortOrder
 import dev.pschmitt.jellyfin.repository.JellyfinRepository
@@ -106,8 +107,11 @@ class FakeJellyfinRepository(
         includePath: Boolean,
     ): List<JollyfinSource> = error("not used in test")
 
-    override suspend fun getStreamUrl(itemId: UUID, mediaSourceId: String): String =
-        error("not used in test")
+    override suspend fun getStreamUrl(
+        itemId: UUID,
+        mediaSourceId: String,
+        playSessionId: String?,
+    ): String = error("not used in test")
 
     override suspend fun getSegments(itemId: UUID): List<JollyfinSegment> =
         error("not used in test")
@@ -115,20 +119,26 @@ class FakeJellyfinRepository(
     override suspend fun getTrickplayData(itemId: UUID, width: Int, index: Int): ByteArray? =
         error("not used in test")
 
+    override suspend fun searchPeople(query: String): List<JollyfinPerson> =
+        error("not used in test")
+
     override suspend fun postCapabilities() = error("not used in test")
 
-    override suspend fun postPlaybackStart(itemId: UUID) = error("not used in test")
+    override suspend fun postPlaybackStart(itemId: UUID, playSession: PlaySession?) =
+        error("not used in test")
 
     override suspend fun postPlaybackStop(
         itemId: UUID,
         positionTicks: Long,
         playedPercentage: Int,
+        playSession: PlaySession?,
     ) = error("not used in test")
 
     override suspend fun postPlaybackProgress(
         itemId: UUID,
         positionTicks: Long,
         isPaused: Boolean,
+        playSession: PlaySession?,
     ) = error("not used in test")
 
     override suspend fun markAsFavorite(itemId: UUID) = error("not used in test")

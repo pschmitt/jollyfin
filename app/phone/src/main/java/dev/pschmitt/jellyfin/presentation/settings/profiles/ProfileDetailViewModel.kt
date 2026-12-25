@@ -15,6 +15,7 @@ import dev.pschmitt.jellyfin.models.UiText
 import dev.pschmitt.jellyfin.presentation.settings.pvr.PvrTestState
 import dev.pschmitt.jellyfin.pvr.PvrConfigResolver
 import dev.pschmitt.jellyfin.repository.JellyfinRepository
+import dev.pschmitt.jellyfin.settings.domain.AppPreferences
 import dev.pschmitt.jellyfin.setup.domain.ProfileRepository
 import dev.pschmitt.jellyfin.setup.domain.SetupRepository
 import java.util.UUID
@@ -38,6 +39,7 @@ constructor(
     private val pvrConfigResolver: PvrConfigResolver,
     private val setupRepository: SetupRepository,
     private val jellyfinRepository: JellyfinRepository,
+    private val appPreferences: AppPreferences,
 ) : ViewModel() {
     private val _state = MutableStateFlow(ProfileDetailState())
     val state = _state.asStateFlow()
@@ -145,6 +147,7 @@ constructor(
                 quickConnectEnabled = quickConnectEnabled,
                 isActiveProfile = isActiveProfile,
                 isAdministrator = isAdministrator,
+                canScanLibrary = appPreferences.getServerFeatures(current.serverId).libraryScan,
             )
     }
 

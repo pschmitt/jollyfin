@@ -1,5 +1,6 @@
 package dev.pschmitt.jellyfin.work
 
+import dev.pschmitt.jellyfin.api.AUTHORIZATION
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
@@ -29,6 +30,7 @@ internal class VideoTransferEngine {
         destinationPath: String,
         expectedSize: Long,
         progressIntervalMs: Long = 1000L,
+        authorization: String? = null,
         onProgress: suspend (Long, Long, Int, Long) -> Unit,
     ) {
         val destFile = File(destinationPath)
@@ -38,13 +40,15 @@ internal class VideoTransferEngine {
 
         val client = OkHttpClient()
         val requestBuilder = Request.Builder().url(sourceUrl)
+        // OkHttp drops this one when it is redirected to another host.
+        authorization?.let { requestBuilder.header(AUTHORIZATION, it) }
         if (downloadedSoFar > 0) {
             requestBuilder.header("Range", "bytes=$downloadedSoFar-")
         }
 
         client.newCall(requestBuilder.build()).execute().use { response ->
             if (!response.isSuccessful) {
-                throw HttpStatusException(response.code, sourceUrl)
+                throw HttpStatusException(response.code, sourceUrl.substringBefore('?'))
             }
 
             val append = response.code == 206 && downloadedSoFar > 0
@@ -103,7 +107,8 @@ internal class VideoTransferEngine {
 
             if (totalBytes > 0 && downloadedSoFar != totalBytes) {
                 throw IOException(
-                    "Incomplete download: got $downloadedSoFar of $totalBytes bytes for $sourceUrl"
+                    "Incomplete download: got $downloadedSoFar of $totalBytes bytes for " +
+                        sourceUrl.substringBefore('?')
                 )
             }
         }

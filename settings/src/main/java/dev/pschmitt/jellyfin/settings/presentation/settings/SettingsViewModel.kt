@@ -1336,11 +1336,17 @@ constructor(
                 descriptionStringRes = R.string.settings_category_advanced_summary,
                 iconDrawableId = R.drawable.ic_sliders_horizontal,
                 nestedPreferenceGroups =
-                    listOf(
+                    listOfNotNull(
                         PreferenceGroup(preferences = listOf(playerPreference)),
                         PreferenceGroup(preferences = listOf(integrationsPreference)),
                         PreferenceGroup(preferences = listOf(networkPreference)),
-                        PreferenceGroup(preferences = listOf(scanLibrariesPreference)),
+                        PreferenceGroup(preferences = listOf(scanLibrariesPreference)).takeIf {
+                            appPreferences
+                                .getServerFeatures(
+                                    appPreferences.getValue(appPreferences.currentServer)
+                                )
+                                .libraryScan
+                        },
                     ) + advancedGroups.drop(3),
             )
 

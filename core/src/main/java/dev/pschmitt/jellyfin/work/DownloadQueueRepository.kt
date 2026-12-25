@@ -20,7 +20,12 @@ data class VideoDownloadRequest(
     val finalPath: String,
     val expectedSize: Long,
     val itemName: String,
-)
+    /** Header for the request to [sourceUrl], if the server needs one. */
+    val authorization: String? = null,
+) {
+    // Keeps the credential out of logs.
+    override fun toString() = "VideoDownloadRequest(source $sourceId)"
+}
 
 /**
  * In-memory coordination point between [dev.pschmitt.jellyfin.utils.DownloaderImpl] (UI-facing

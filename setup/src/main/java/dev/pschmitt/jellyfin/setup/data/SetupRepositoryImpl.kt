@@ -83,6 +83,7 @@ class SetupRepositoryImpl(
     override suspend fun deleteServer(serverId: String) {
         database.delete(serverId)
         appPreferences.clearCachedServerVersion(serverId)
+        appPreferences.clearServerFeatures(serverId)
     }
 
     override suspend fun getIsQuickConnectEnabled(): Boolean =

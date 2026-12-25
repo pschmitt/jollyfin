@@ -175,12 +175,14 @@ private fun ProfileDetailScreenLayout(
                     onAddAddress = { onAction(ProfileDetailAction.OnAddAddressClick(it)) },
                 )
 
-                ScanLibraryCard(
-                    isActiveProfile = state.isActiveProfile,
-                    isAdministrator = state.isAdministrator,
-                    scanning = state.scanningLibrary,
-                    onScanClick = { onAction(ProfileDetailAction.OnScanLibraryClick) },
-                )
+                if (state.canScanLibrary) {
+                    ScanLibraryCard(
+                        isActiveProfile = state.isActiveProfile,
+                        isAdministrator = state.isAdministrator,
+                        scanning = state.scanningLibrary,
+                        onScanClick = { onAction(ProfileDetailAction.OnScanLibraryClick) },
+                    )
+                }
 
                 JellyfinUserCard(
                     currentUserId = state.currentUserId,

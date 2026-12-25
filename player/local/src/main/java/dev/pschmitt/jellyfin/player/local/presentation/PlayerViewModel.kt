@@ -14,12 +14,19 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.pschmitt.jellyfin.api.AUTHORIZATION
+import dev.pschmitt.jellyfin.api.authorizationFor
 import dev.pschmitt.jellyfin.models.JollyfinSegment
 import dev.pschmitt.jellyfin.models.JollyfinSegmentType
+import dev.pschmitt.jellyfin.models.PlaySession
 import dev.pschmitt.jellyfin.player.core.domain.models.PlayerChapter
 import dev.pschmitt.jellyfin.player.core.domain.models.PlayerItem
 import dev.pschmitt.jellyfin.player.core.domain.models.Trickplay
@@ -144,6 +151,7 @@ constructor(
                                 DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
                             )
                     ExoPlayer.Builder(application, renderersFactory)
+                        .setMediaSourceFactory(DefaultMediaSourceFactory(authorizedDataSource()))
                         .setAudioAttributes(audioAttributes, true)
                         .setTrackSelector(trackSelector)
                         .setSeekBackIncrementMs(
@@ -157,6 +165,7 @@ constructor(
                 }
                 "mpv" -> {
                     MPVPlayer.Builder(application)
+                        .setAuthorization(repository::authorizationFor)
                         .setAudioAttributes(audioAttributes, true)
                         .setTrackSelectionParameters(trackSelector.parameters)
                         .setSeekBackIncrementMs(
@@ -175,6 +184,19 @@ constructor(
                 else -> throw RuntimeException("$playerBackend is not a valid player backend")
             }
     }
+
+    // Videos and external subtitles come straight from the server, not through the SDK.
+    private fun authorizedDataSource(): DataSource.Factory =
+        ResolvingDataSource.Factory(DefaultDataSource.Factory(application)) { dataSpec ->
+            repository.authorizationFor(dataSpec.uri.toString())?.let {
+                dataSpec.withAdditionalHeaders(mapOf(AUTHORIZATION to it))
+            } ?: dataSpec
+        }
+
+    private fun playSession(mediaId: String?): PlaySession? =
+        items
+            .firstOrNull { it.itemId.toString() == mediaId }
+            ?.let { item -> item.playSessionId?.let { PlaySession(it, item.mediaSourceId) } }
 
     fun initializePlayer(itemId: UUID, itemKind: String, startFromBeginning: Boolean) {
         player.addListener(this)
@@ -236,7 +258,7 @@ constructor(
                 .build()
         }
 
-        Timber.d("Stream url: $streamUrl")
+        Timber.d("Stream url: ${streamUrl.substringBefore('?')}")
         val mediaItem =
             MediaItem.Builder()
                 .setMediaId(itemId.toString())
@@ -290,6 +312,7 @@ constructor(
         val mediaId = player.currentMediaItem?.mediaId
         val position = player.currentPosition
         val duration = player.duration
+        val playSession = playSession(mediaId)
         GlobalScope.launch {
             delay(200L)
             try {
@@ -299,6 +322,7 @@ constructor(
                         UUID.fromString(mediaId),
                         position.times(10000),
                         position.div(duration.toFloat()).times(100).toInt(),
+                        playSession,
                     )
                 }
             } catch (e: Exception) {
@@ -325,6 +349,7 @@ constructor(
                         itemId,
                         player.currentPosition.times(10000),
                         !player.isPlaying,
+                        playSession(itemId.toString()),
                     )
                 } catch (e: Exception) {
                     Timber.e(e)
@@ -407,7 +432,10 @@ constructor(
                             )
                         }
 
-                        repository.postPlaybackStart(item.itemId)
+                        repository.postPlaybackStart(
+                            item.itemId,
+                            playSession(item.itemId.toString()),
+                        )
 
                         if (segmentsSkipButton || segmentsAutoSkip) {
                             getSegments(item.itemId)
@@ -461,6 +489,7 @@ constructor(
                         UUID.fromString(mediaId),
                         position.times(10000),
                         position.div(duration.toFloat()).times(100).toInt(),
+                        playSession(mediaId),
                     )
                 } catch (e: Exception) {
                     Timber.e(e)

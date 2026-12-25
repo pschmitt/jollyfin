@@ -5,6 +5,7 @@ import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.PagingData
 import dev.pschmitt.jellyfin.api.JellyfinApi
+import dev.pschmitt.jellyfin.api.ServerFeatureDetector
 import dev.pschmitt.jellyfin.database.ServerDatabaseDao
 import dev.pschmitt.jellyfin.models.JollyfinCollection
 import dev.pschmitt.jellyfin.models.JollyfinEpisode
@@ -15,6 +16,7 @@ import dev.pschmitt.jellyfin.models.JollyfinSeason
 import dev.pschmitt.jellyfin.models.JollyfinSegment
 import dev.pschmitt.jellyfin.models.JollyfinShow
 import dev.pschmitt.jellyfin.models.JollyfinSource
+import dev.pschmitt.jellyfin.models.PlaySession
 import dev.pschmitt.jellyfin.models.SortBy
 import dev.pschmitt.jellyfin.models.SortOrder
 import dev.pschmitt.jellyfin.models.toJollyfinCollection
@@ -54,6 +56,7 @@ import org.jellyfin.sdk.model.api.RepeatMode
 import org.jellyfin.sdk.model.api.SortOrder as ItemSortOrder
 import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.jellyfin.sdk.model.api.SubtitleProfile
+import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 import org.jellyfin.sdk.model.api.UserConfiguration
 import timber.log.Timber
 
@@ -63,11 +66,15 @@ class JellyfinRepositoryImpl(
     private val database: ServerDatabaseDao,
     private val appPreferences: AppPreferences,
 ) : JellyfinRepository {
+    private val serverFeatures = ServerFeatureDetector(appPreferences) { jellyfinApi.api.baseUrl }
+
     override suspend fun getPublicSystemInfo(): PublicSystemInfo =
         withContext(Dispatchers.IO) { jellyfinApi.systemApi.getPublicSystemInfo().content }
 
     override suspend fun getUserViews(): List<BaseItemDto> =
         withContext(Dispatchers.IO) {
+            // One of the first things the app wants to know.
+            serverFeatures.prepare()
             jellyfinApi.viewsApi.getUserViews(userId = jellyfinApi.userId!!).content.items
         }
 
@@ -346,7 +353,7 @@ class JellyfinRepositoryImpl(
     override suspend fun getMediaSources(itemId: UUID, includePath: Boolean): List<JollyfinSource> =
         withContext(Dispatchers.IO) {
             val sources = mutableListOf<JollyfinSource>()
-            sources.addAll(
+            val playbackInfo =
                 jellyfinApi.mediaInfoApi
                     .getPostedPlaybackInfo(
                         itemId,
@@ -371,20 +378,36 @@ class JellyfinRepositoryImpl(
                         ),
                     )
                     .content
-                    .mediaSources
-                    .map { it.toJollyfinSource(this@JellyfinRepositoryImpl, itemId, includePath) }
+            val playSessionId =
+                playbackInfo.playSessionId.takeIf {
+                    serverFeatures.get().reportsNeedPlaySession
+                }
+            sources.addAll(
+                playbackInfo.mediaSources.map {
+                    it.toJollyfinSource(
+                        this@JellyfinRepositoryImpl,
+                        itemId,
+                        includePath,
+                        playSessionId,
+                    )
+                }
             )
             sources.addAll(database.getSources(itemId).map { it.toJollyfinSource(database) })
             sources
         }
 
-    override suspend fun getStreamUrl(itemId: UUID, mediaSourceId: String): String =
+    override suspend fun getStreamUrl(
+        itemId: UUID,
+        mediaSourceId: String,
+        playSessionId: String?,
+    ): String =
         withContext(Dispatchers.IO) {
             try {
                 jellyfinApi.videosApi.getVideoStreamUrl(
                     itemId,
                     static = true,
                     mediaSourceId = mediaSourceId,
+                    playSessionId = playSessionId,
                 )
             } catch (e: Exception) {
                 Timber.e(e)
@@ -457,12 +480,14 @@ class JellyfinRepositoryImpl(
         }
     }
 
-    override suspend fun postPlaybackStart(itemId: UUID) {
+    override suspend fun postPlaybackStart(itemId: UUID, playSession: PlaySession?) {
         Timber.d("Sending start $itemId")
         withContext(Dispatchers.IO) {
             jellyfinApi.sessionApi.reportPlaybackStart(
                 PlaybackStartInfo(
                     itemId = itemId,
+                    playSessionId = playSession?.id,
+                    mediaSourceId = playSession?.mediaSourceId,
                     canSeek = true,
                     isPaused = false,
                     isMuted = false,
@@ -478,6 +503,7 @@ class JellyfinRepositoryImpl(
         itemId: UUID,
         positionTicks: Long,
         playedPercentage: Int,
+        playSession: PlaySession?,
     ) {
         Timber.d("Sending stop $itemId")
         withContext(Dispatchers.IO) {
@@ -500,13 +526,45 @@ class JellyfinRepositoryImpl(
             }
             try {
                 jellyfinApi.sessionApi.reportPlaybackStopped(
-                    PlaybackStopInfo(itemId = itemId, positionTicks = positionTicks, failed = false)
+                    PlaybackStopInfo(
+                        itemId = itemId,
+                        playSessionId = playSession?.id,
+                        mediaSourceId = playSession?.mediaSourceId,
+                        positionTicks = positionTicks,
+                        failed = false,
+                    )
                 )
+                if (playSession == null) {
+                    saveUnreportedProgress(
+                        itemId,
+                        positionTicks,
+                        isFinished = playedPercentage > 90,
+                    )
+                }
                 sendUnsyncedUserData(itemId)
             } catch (_: Exception) {
                 database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
             }
         }
+    }
+
+    /**
+     * A download plays without the server having handed out a play session. Where reports don't
+     * count without one, this saves how far it got.
+     */
+    private suspend fun saveUnreportedProgress(
+        itemId: UUID,
+        positionTicks: Long,
+        isFinished: Boolean,
+    ) {
+        if (!serverFeatures.get().reportsNeedPlaySession) return
+        jellyfinApi.userDataApi.updateItemUserData(
+            itemId = itemId,
+            userId = jellyfinApi.userId!!,
+            data =
+                if (isFinished) UpdateUserItemDataDto(playbackPositionTicks = 0, played = true)
+                else UpdateUserItemDataDto(playbackPositionTicks = positionTicks),
+        )
     }
 
     /**
@@ -529,6 +587,7 @@ class JellyfinRepositoryImpl(
         itemId: UUID,
         positionTicks: Long,
         isPaused: Boolean,
+        playSession: PlaySession?,
     ) {
         Timber.d("Posting progress of $itemId, position: $positionTicks")
         withContext(Dispatchers.IO) {
@@ -537,6 +596,8 @@ class JellyfinRepositoryImpl(
                 jellyfinApi.sessionApi.reportPlaybackProgress(
                     PlaybackProgressInfo(
                         itemId = itemId,
+                        playSessionId = playSession?.id,
+                        mediaSourceId = playSession?.mediaSourceId,
                         canSeek = true,
                         isPaused = isPaused,
                         isMuted = false,
@@ -546,6 +607,9 @@ class JellyfinRepositoryImpl(
                         positionTicks = positionTicks,
                     )
                 )
+                if (playSession == null) {
+                    saveUnreportedProgress(itemId, positionTicks, isFinished = false)
+                }
                 sendUnsyncedUserData(itemId)
             } catch (_: Exception) {
                 database.markUserDataToBeSynced(jellyfinApi.userId!!, itemId)
@@ -604,7 +668,10 @@ class JellyfinRepositoryImpl(
     }
 
     override suspend fun refreshLibrary() {
-        withContext(Dispatchers.IO) { jellyfinApi.libraryApi.refreshLibrary() }
+        withContext(Dispatchers.IO) {
+            // Others notice new files on their own.
+            if (serverFeatures.get().libraryScan) jellyfinApi.libraryApi.refreshLibrary()
+        }
     }
 
     override fun getBaseUrl() = jellyfinApi.api.baseUrl.orEmpty()

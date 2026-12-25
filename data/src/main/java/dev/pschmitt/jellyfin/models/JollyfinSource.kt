@@ -21,18 +21,24 @@ data class JollyfinSource(
     // File extension of the original file on the server (e.g. "mkv"), used to name downloads.
     // Only known for remote sources fresh from the server - see [originalFileExtension].
     val container: String? = null,
+    // Set where the server wants to hear about this play under an id of its own.
+    val playSession: PlaySession? = null,
 )
 
 suspend fun MediaSourceInfo.toJollyfinSource(
     jellyfinRepository: JellyfinRepository,
     itemId: UUID,
     includePath: Boolean = false,
+    playSessionId: String? = null,
 ): JollyfinSource {
+    val playSession = playSessionId?.let { PlaySession(it, id.orEmpty()) }
     val path =
         when (protocol) {
             MediaProtocol.FILE -> {
                 try {
-                    if (includePath) jellyfinRepository.getStreamUrl(itemId, id.orEmpty()) else ""
+                    if (includePath)
+                        jellyfinRepository.getStreamUrl(itemId, id.orEmpty(), playSessionId)
+                    else ""
                 } catch (e: Exception) {
                     ""
                 }
@@ -49,6 +55,7 @@ suspend fun MediaSourceInfo.toJollyfinSource(
         mediaStreams =
             mediaStreams?.map { it.toJollyfinMediaStream(jellyfinRepository) } ?: emptyList(),
         container = originalFileExtension(this.path, container),
+        playSession = playSession,
     )
 }
 

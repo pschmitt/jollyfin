@@ -2,6 +2,7 @@ package dev.pschmitt.jellyfin.settings.domain
 
 import android.content.SharedPreferences
 import dev.pschmitt.jellyfin.settings.domain.models.Preference
+import dev.pschmitt.jellyfin.settings.domain.models.ServerFeatures
 import java.util.UUID
 import javax.inject.Inject
 import timber.log.Timber
@@ -180,6 +181,22 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
 
     fun clearCachedServerVersion(serverId: String) {
         sharedPreferences.edit().remove("pref_server_version_$serverId").apply()
+    }
+
+    // What the server turned out to be the last time it was asked (see ServerFeatureDetector).
+    fun getServerFeatures(serverId: String?): ServerFeatures =
+        if (
+            serverId != null && sharedPreferences.getBoolean("pref_server_is_silo_$serverId", false)
+        )
+            ServerFeatures.SILO
+        else ServerFeatures.JELLYFIN
+
+    fun cacheIsSilo(serverId: String, isSilo: Boolean) {
+        sharedPreferences.edit().putBoolean("pref_server_is_silo_$serverId", isSilo).apply()
+    }
+
+    fun clearServerFeatures(serverId: String) {
+        sharedPreferences.edit().remove("pref_server_is_silo_$serverId").apply()
     }
 
     // PVR (Sonarr/Radarr) - the API keys are secrets and are stored separately, through

@@ -266,12 +266,7 @@ internal constructor(
                         mediaStream.title,
                         mediaStream.language,
                         mediaStream.path!!.toUri(),
-                        when (mediaStream.codec) {
-                            "subrip" -> MimeTypes.APPLICATION_SUBRIP
-                            "webvtt" -> MimeTypes.APPLICATION_SUBRIP
-                            "ass" -> MimeTypes.TEXT_SSA
-                            else -> MimeTypes.TEXT_UNKNOWN
-                        },
+                        subtitleMimeType(mediaStream.codec),
                     )
                 }
         val trickplayInfo =
@@ -305,6 +300,7 @@ internal constructor(
             trickplayInfo = trickplayInfo,
             seriesName = if (this is JollyfinEpisode) seriesName else null,
             artworkUri = notificationArtwork()?.toString(),
+            playSessionId = mediaSource.playSession?.id,
         )
     }
 
@@ -353,4 +349,14 @@ private fun JollyfinSource.isPlayable(): Boolean =
         JollyfinSourceType.LOCAL ->
             !path.endsWith(".download") && File(path).isFile && File(path).length() > 0L
         JollyfinSourceType.REMOTE -> path.isNotBlank()
+    }
+
+/** Jellyfin goes by the names of ffmpeg, Silo by the file extension. */
+internal fun subtitleMimeType(codec: String): String =
+    when (codec) {
+        "subrip",
+        "srt",
+        "webvtt" -> MimeTypes.APPLICATION_SUBRIP
+        "ass" -> MimeTypes.TEXT_SSA
+        else -> MimeTypes.TEXT_UNKNOWN
     }
