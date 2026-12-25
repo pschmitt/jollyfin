@@ -3,6 +3,7 @@ locales(["en-US"])
 
 app_package_name("dev.pschmitt.jollyfin.debug")
 tests_package_name("dev.pschmitt.jollyfin.debug.test")
+test_instrumentation_runner("dev.pschmitt.jellyfin.QuietTestRunner")
 use_tests_in_classes(["dev.pschmitt.jellyfin.StoreScreenshotTest"])
 
 # Built remotely (see justfile/AGENTS.md - Gradle never runs on this machine) for the x86_64
