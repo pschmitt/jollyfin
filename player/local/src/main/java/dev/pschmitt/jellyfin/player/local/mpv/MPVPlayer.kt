@@ -1097,6 +1097,8 @@ class MPVPlayer(
         resetInternalState()
         mpvLib.removeObserver(this)
         mpvLib.destroy()
+        // What mpv reported last may still be waiting for its turn, and must not reach it anymore.
+        handler.removeCallbacksAndMessages(null)
     }
 
     override fun getCurrentTracks(): Tracks {
