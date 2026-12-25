@@ -30,6 +30,7 @@ class BackgroundPlaybackJourneyTest : JourneyTest() {
     fun quickReopening() = journey {
         open(films[0])
         waitForPlayer("playing") { it != null }
+        dismissFullScreenHint()
         repeat(20) { round ->
             // The new player starts before Android has got rid of the old one, or shortly after.
             val pause = (round % 5) * 150L

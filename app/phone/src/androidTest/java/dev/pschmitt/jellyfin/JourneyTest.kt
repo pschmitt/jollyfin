@@ -11,7 +11,9 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import org.junit.Rule
 
 /**
@@ -104,6 +106,17 @@ abstract class JourneyTest {
 
     protected fun press(key: String) {
         device.executeShellCommand("cmd media_session dispatch $key")
+        Thread.sleep(1_000)
+    }
+
+    /**
+     * The first time an app is shown in full screen, Android explains how to leave it. Until that
+     * is answered, it takes every Back.
+     */
+    protected fun dismissFullScreenHint() {
+        val setting = "settings get secure immersive_mode_confirmations"
+        if ("confirmed" in device.executeShellCommand(setting)) return
+        device.wait(Until.findObject(By.text("Got it")), 10_000)?.click()
         Thread.sleep(1_000)
     }
 

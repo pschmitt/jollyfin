@@ -39,6 +39,8 @@ class PlaybackJourneyTest : JourneyTest() {
 
     @Test
     fun step2_findAndDetails() = journey {
+        // Before anything is typed, Find offers what Watch has loaded.
+        waitFor("the library") { compose.onAllNodesWithTag("e2e-item-card") }
         click("Find") { text("Find") }
         waitFor("Find") { compose.onAllNodesWithTag("e2e-find-screen") }
         waitFor("a film") { text("Sintel") }
@@ -119,13 +121,9 @@ class PlaybackJourneyTest : JourneyTest() {
     }
 
     private fun leavePlayer() {
+        dismissFullScreenHint()
         press("pause")
-        repeat(4) {
-            if (!isShown(compose.onAllNodesWithTag("e2e-home-screen"))) {
-                device.pressBack()
-                Thread.sleep(3_000)
-            }
-        }
+        device.pressBack()
         waitFor("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
         // The last report goes out after the player is gone.
         Thread.sleep(3_000)
