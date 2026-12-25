@@ -1,11 +1,9 @@
 package dev.pschmitt.jellyfin
 
-import android.content.Context
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
@@ -56,22 +54,13 @@ class PlaybackJourneyTest : JourneyTest() {
 
     @Test
     fun step3_playWithMpv() = journey {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val preferences =
-            context.getSharedPreferences(
-                "${context.packageName}_preferences",
-                Context.MODE_PRIVATE,
-            )
-        preferences.edit().putString("pref_player_backend", "mpv").commit()
-        try {
+        withMpv {
             startFromWatch()
             // The media session doesn't show mpv as playing in the emulator. The server knows how
             // far it got.
             Thread.sleep(15_000)
             captureE2eScreenshot("player-mpv")
             leavePlayer()
-        } finally {
-            preferences.edit().remove("pref_player_backend").commit()
         }
     }
 
@@ -110,22 +99,6 @@ class PlaybackJourneyTest : JourneyTest() {
         Thread.sleep(3_000)
         waitForPlayer("still playing") { it != null }
         leavePlayer()
-    }
-
-    private fun startFromWatch() {
-        waitFor("a started film") { compose.onAllNodesWithTag("e2e-home-resume") }
-        // The page may still be replacing what it knew from last time.
-        Thread.sleep(5_000)
-        click("Play") { compose.onAllNodesWithTag("e2e-home-resume") }
-    }
-
-    private fun leavePlayer() {
-        dismissFullScreenHint()
-        press("pause")
-        device.pressBack()
-        waitFor("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
-        // The last report goes out after the player is gone.
-        Thread.sleep(3_000)
     }
 
     private fun shownTexts(): List<String> =

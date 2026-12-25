@@ -5,6 +5,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
@@ -121,6 +122,40 @@ class BackgroundPlaybackJourneyTest : JourneyTest() {
         open(films[1])
         Thread.sleep(3_000)
         checkPlayback()
+    }
+
+    @Test
+    fun closingMpv() = journey {
+        withMpv {
+            repeat(12) { round ->
+                open(films[round % 2])
+                waitUntil("the player is there") { stageOfPlayer() == Stage.RESUMED }
+                if (round == 0) dismissFullScreenHint()
+                // From a film that is still loading to one that has been playing for a while.
+                Thread.sleep(500L + round % 4 * 3_000L)
+                if (round / 4 == 1) press("pause")
+                device.pressBack()
+                waitUntil("Back has closed the player, round $round") { stageOfPlayer() == null }
+            }
+        }
+        waitFor("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
+    }
+
+    private fun waitUntil(what: String, condition: () -> Boolean) {
+        val end = System.currentTimeMillis() + 20_000
+        while (!condition()) {
+            if (System.currentTimeMillis() > end) throw AssertionError("Not true: $what")
+            Thread.sleep(200)
+        }
+    }
+
+    private fun stageOfPlayer(): Stage? {
+        var stage: Stage? = null
+        instrumentation.runOnMainSync {
+            stage =
+                player()?.let(ActivityLifecycleMonitorRegistry.getInstance()::getLifecycleStageOf)
+        }
+        return stage
     }
 
     private fun setPictureInPicture(enabled: Boolean) {

@@ -1,5 +1,6 @@
 package dev.pschmitt.jellyfin
 
+import android.content.Context
 import androidx.compose.ui.test.SemanticsNodeInteractionCollection
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -103,6 +104,34 @@ abstract class JourneyTest {
 
     protected fun waitUntilGone(name: String, nodes: () -> SemanticsNodeInteractionCollection) =
         compose.waitUntil("$name is gone", 30_000) { !isShown(nodes()) }
+
+    protected fun startFromWatch() {
+        waitFor("a started film") { compose.onAllNodesWithTag("e2e-home-resume") }
+        // The page may still be replacing what it knew from last time.
+        Thread.sleep(5_000)
+        click("Play") { compose.onAllNodesWithTag("e2e-home-resume") }
+    }
+
+    protected fun leavePlayer() {
+        dismissFullScreenHint()
+        press("pause")
+        device.pressBack()
+        waitFor("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
+        // The last report goes out after the player is gone.
+        Thread.sleep(3_000)
+    }
+
+    protected fun withMpv(steps: () -> Unit) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val preferences =
+            context.getSharedPreferences("${context.packageName}_preferences", Context.MODE_PRIVATE)
+        preferences.edit().putString("pref_player_backend", "mpv").commit()
+        try {
+            steps()
+        } finally {
+            preferences.edit().remove("pref_player_backend").commit()
+        }
+    }
 
     protected fun press(key: String) {
         device.executeShellCommand("cmd media_session dispatch $key")

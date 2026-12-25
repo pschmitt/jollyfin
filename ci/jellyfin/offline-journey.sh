@@ -24,8 +24,15 @@ main() {
     run_step OfflineJourneyTest step1_pauseADownload &&
       adb shell am force-stop "$APP" &&
       run_step OfflineJourneyTest step2_pausedDownloadAfterRestart &&
+      server_up &&
+      run_step OfflineJourneyTest step2_playPausedDownload &&
+      start_sintel 20 &&
+      server_up "$PROXY_PORT" &&
+      run_step OfflineJourneyTest step2_playRunningDownload &&
+      start_sintel 20 &&
       server_down &&
       run_step OfflineJourneyTest step3_workOfflineAndBack &&
+      run_step OfflineJourneyTest step3_nothingToPlay &&
       server_up "$PROXY_PORT" &&
       run_step OfflineJourneyTest step4_goOnlineAndFinishTheDownload
   } || rc=$?

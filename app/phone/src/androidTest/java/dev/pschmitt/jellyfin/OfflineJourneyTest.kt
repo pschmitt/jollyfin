@@ -1,7 +1,9 @@
 package dev.pschmitt.jellyfin
 
+import android.view.accessibility.AccessibilityEvent
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -43,6 +45,50 @@ class OfflineJourneyTest : JourneyTest() {
         waitFor("how far the download got") { text(PAUSED_AT) }
         waitFor("what is still missing") { text("on the way") }
         capture("on-this-phone-paused-after-restart")
+    }
+
+    @Test
+    fun step2_playPausedDownload() = journey {
+        startFromWatch()
+        waitForPlayer("playing") { it != null }
+        captureE2eScreenshot("player-paused-download")
+        leavePlayer()
+        openDownloads()
+        waitFor("the download, still paused") { text(PAUSED_AT) }
+    }
+
+    @Test
+    fun step2_playRunningDownload() = journey {
+        openDownloads()
+        click("Resume") { description("Resume") }
+        waitFor("the running download") { description("Pause") }
+        click("Watch") { text("Watch") }
+        startFromWatch()
+        waitForPlayer("playing") { it != null }
+        captureE2eScreenshot("player-running-download")
+        leavePlayer()
+        openDownloads()
+        // Not finished in the meantime, so what was playing came from the server.
+        click("Pause") { description("Pause") }
+        waitFor("the paused download") { text(PAUSED_AT) }
+    }
+
+    /** Offline, with a download that isn't finished. */
+    @Test
+    fun step3_nothingToPlay() = journey {
+        waitFor("offline mode") { exactText("Offline") }
+        InstrumentationRegistry.getInstrumentation()
+            .uiAutomation
+            .executeAndWaitForEvent(
+                { startFromWatch() },
+                { event ->
+                    event.eventType == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED &&
+                        event.text.any { "Could not start this video" in it }
+                },
+                20_000,
+            )
+        waitFor("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
+        captureE2eScreenshot("nothing-to-play")
     }
 
     @Test

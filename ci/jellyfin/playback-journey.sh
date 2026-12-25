@@ -56,7 +56,7 @@ background() {
   bunny=$(film_id Bunny)
   films="$sintel,$bunny"
 
-  for method in quickReopening switchingFilms screenOff homeAndBack pictureInPicture; do
+  for method in quickReopening switchingFilms screenOff homeAndBack pictureInPicture closingMpv; do
     adb shell am force-stop "$APP"
     run_step BackgroundPlaybackJourneyTest "$method" -e films "$films" || failed+=("$method")
   done
