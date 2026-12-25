@@ -43,7 +43,7 @@ class BackgroundPlaybackJourneyTest : JourneyTest() {
             if (round % 2 == 0) {
                 instrumentation.runOnMainSync { player()?.finish() }
             } else {
-                device.pressBack()
+                pressBackAndWait()
             }
             Thread.sleep(pause)
             open(films[round % 2])
@@ -141,6 +141,18 @@ class BackgroundPlaybackJourneyTest : JourneyTest() {
             }
         }
         waitFor("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
+    }
+
+    /**
+     * On a slow emulator the app can handle Back only after the next film has been opened, and Back
+     * then closes that one. A user can't open a film before the player has gone.
+     */
+    private fun pressBackAndWait() {
+        var old: Activity? = null
+        instrumentation.runOnMainSync { old = player() }
+        device.pressBack()
+        val end = SystemClock.elapsedRealtime() + 5_000
+        while (old?.isFinishing == false && SystemClock.elapsedRealtime() < end) Thread.sleep(20)
     }
 
     private fun waitUntil(what: String, condition: () -> Boolean) {
