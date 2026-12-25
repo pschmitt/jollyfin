@@ -69,6 +69,8 @@ class OfflineJourneyTest : JourneyTest() {
     @Test
     fun step4_goOnlineAndFinishTheDownload() = journey {
         waitFor("offline mode") { exactText("Offline") }
+        // What is on the phone moves the page around once it is loaded.
+        Thread.sleep(3_000)
         click("Offline") { exactText("Offline") }
         waitUntilGone("offline mode") { exactText("Offline") }
         waitFor("the library") { compose.onAllNodesWithTag("e2e-item-card") }

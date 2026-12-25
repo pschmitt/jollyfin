@@ -56,10 +56,19 @@ abstract class JourneyTest {
         compose.onAllNodesWithTag(tag).onFirst().performTextInput(value)
     }
 
-    // Too early, before the keyboard is up, Back would leave the page instead.
+    // Without a keyboard, Back would leave the page instead.
     protected fun dismissKeyboard() {
-        Thread.sleep(700)
-        UiDevice.getInstance(InstrumentationRegistry.getInstrumentation()).pressBack()
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        repeat(20) {
+            if ("mInputShown=true" in device.executeShellCommand("dumpsys input_method")) {
+                // It may still be sliding in.
+                Thread.sleep(700)
+                device.pressBack()
+                Thread.sleep(700)
+                return
+            }
+            Thread.sleep(500)
+        }
     }
 
     /** Clicks once the node is there; the last one, as the navigation bar comes after the page. */

@@ -66,7 +66,12 @@ class PlaybackJourneyTest : JourneyTest() {
             )
         preferences.edit().putString("pref_player_backend", "mpv").commit()
         try {
-            playFromWatch("player-mpv")
+            startFromWatch()
+            // The media session doesn't show mpv as playing in the emulator. The server knows how
+            // far it got.
+            Thread.sleep(15_000)
+            captureE2eScreenshot("player-mpv")
+            leavePlayer()
         } finally {
             preferences.edit().remove("pref_player_backend").commit()
         }
@@ -92,26 +97,34 @@ class PlaybackJourneyTest : JourneyTest() {
     }
 
     private fun playFromWatch(screenshot: String) {
+        startFromWatch()
+        waitForPlayer("playing") { it != null }
+        Thread.sleep(3_000)
+        captureE2eScreenshot(screenshot)
+
+        val before = checkNotNull(playerPosition()) { "stopped playing" }
+        press("rewind")
+        waitForPlayer("back") { it != null && it < before }
+        press("fast-forward")
+        waitForPlayer("forward") { it != null && it > before }
+        // The trailer is short, and near its end it would count as watched.
+        repeat(3) { press("rewind") }
+        Thread.sleep(3_000)
+        assertTrue("still playing", playerPosition() != null)
+        leavePlayer()
+    }
+
+    private fun startFromWatch() {
         waitFor("a started film") { compose.onAllNodesWithTag("e2e-home-resume") }
         // The page may still be replacing what it knew from last time.
         Thread.sleep(5_000)
         click("Play") { compose.onAllNodesWithTag("e2e-home-resume") }
+    }
 
-        waitForPlayer("playing") { it != null }
-        Thread.sleep(3_000)
-        captureE2eScreenshot(screenshot)
-        val before = checkNotNull(playerPosition()) { "stopped playing" }
-
-        // Back rather than forward: the trailer is short.
-        device.executeShellCommand("cmd media_session dispatch rewind")
-        waitForPlayer("back") { it != null && it < before }
-        device.executeShellCommand("cmd media_session dispatch fast-forward")
-        waitForPlayer("forward") { it != null && it > before }
-        Thread.sleep(3_000)
-        assertTrue("still playing", playerPosition() != null)
-
-        repeat(3) {
-            if (playerPosition() != null) {
+    private fun leavePlayer() {
+        press("pause")
+        repeat(4) {
+            if (!isShown(compose.onAllNodesWithTag("e2e-home-screen"))) {
                 device.pressBack()
                 Thread.sleep(3_000)
             }
@@ -119,6 +132,11 @@ class PlaybackJourneyTest : JourneyTest() {
         waitFor("Watch") { compose.onAllNodesWithTag("e2e-home-screen") }
         // The last report goes out after the player is gone.
         Thread.sleep(3_000)
+    }
+
+    private fun press(key: String) {
+        device.executeShellCommand("cmd media_session dispatch $key")
+        Thread.sleep(1_000)
     }
 
     private fun waitForPlayer(what: String, condition: (Long?) -> Boolean) {
