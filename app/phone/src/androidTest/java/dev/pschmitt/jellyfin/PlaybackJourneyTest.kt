@@ -10,7 +10,6 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -109,7 +108,7 @@ class PlaybackJourneyTest : JourneyTest() {
         // The trailer is short, and near its end it would count as watched.
         repeat(3) { press("rewind") }
         Thread.sleep(3_000)
-        assertTrue("still playing", playerPosition() != null)
+        waitForPlayer("still playing") { it != null }
         leavePlayer()
     }
 

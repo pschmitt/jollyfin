@@ -52,13 +52,16 @@ stream() {
 }
 
 background() {
-  local films
-  films="$sintel,$(film_id Bunny)"
+  local bunny films
+  bunny=$(film_id Bunny)
+  films="$sintel,$bunny"
 
   for method in quickReopening switchingFilms screenOff homeAndBack pictureInPicture; do
     adb shell am force-stop "$APP"
     run_step BackgroundPlaybackJourneyTest "$method" -e films "$films" || failed+=("$method")
   done
+  # The later steps count on Sintel being the only started film.
+  set_position "$bunny" 0
 }
 
 downloaded() {

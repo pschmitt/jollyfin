@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import org.jellyfin.sdk.model.serializer.toUUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -24,7 +25,9 @@ class BackgroundPlaybackJourneyTest : JourneyTest() {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context: Context = instrumentation.targetContext
     private val films =
-        checkNotNull(InstrumentationRegistry.getArguments().getString("films")).split(",")
+        checkNotNull(InstrumentationRegistry.getArguments().getString("films")).split(",").map {
+            it.toUUID().toString()
+        }
 
     @Test
     fun quickReopening() = journey {

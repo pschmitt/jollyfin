@@ -10,6 +10,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 main() {
   local out=$1 rc=0
 
+  adb logcat -G 16M
   "$here/playback-journey.sh" stream "$out/stream" || rc=1
   "$here/playback-journey.sh" background "$out/background" || rc=1
   # The next one signs in again, with the password.
@@ -17,7 +18,8 @@ main() {
   adb shell pm grant "$APP" android.permission.POST_NOTIFICATIONS
   "$here/offline-journey.sh" "$out/offline" || rc=1
   "$here/playback-journey.sh" downloaded "$out/downloaded" || rc=1
-  adb logcat -d -t 4000 >"$out/logcat.txt" || true
+  adb logcat -d >"$out/logcat.txt" || true
+  adb shell dumpsys dropbox --print data_app_anr >"$out/anr.txt" || true
   return "$rc"
 }
 

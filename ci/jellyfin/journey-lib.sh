@@ -32,11 +32,16 @@ film_id() {
     -H "$auth" | jq -r '.Items[0].Id'
 }
 
+# usage: set_position FILM_ID SECONDS
+set_position() {
+  curl -fsS -o /dev/null "$FIXTURE/UserItems/$1/UserData?userId=$user" \
+    -H "$auth" -H 'Content-Type: application/json' \
+    -d "{\"PlaybackPositionTicks\": $(($2 * 10000000)), \"Played\": false}"
+}
+
 # Has the fixture's admin stop so many seconds into Sintel, so that Watch has a started title.
 start_sintel() {
-  curl -fsS -o /dev/null "$FIXTURE/UserItems/$sintel/UserData?userId=$user" \
-    -H "$auth" -H 'Content-Type: application/json' \
-    -d "{\"PlaybackPositionTicks\": ${1}0000000, \"Played\": false}"
+  set_position "$sintel" "$1"
 }
 
 sintel_position() {
