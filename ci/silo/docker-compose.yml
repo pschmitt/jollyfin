@@ -5,7 +5,7 @@
 # Silo has no release tags: this is build-3845, commit 893e2b9f92d0423261599a3327cea25f0aa6e83a.
 services:
   silo:
-    image: ghcr.io/silo-server/silo-server@sha256:21c6d5087aa5df480e1512c8681f8b4951bfd150bb76f7c4743abdf9cb5c1f86
+    image: ghcr.io/silo-server/silo-server@sha256:7b45bff83edfee9b031a27f68947638006f8f93eac42cb4c4eb508cd7a622e25
     environment:
       PORT: "8080"
       JF_PORT: "8096"
